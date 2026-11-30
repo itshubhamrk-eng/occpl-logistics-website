@@ -322,11 +322,52 @@
   // ---- rate calculator: the courier platform's zone tariff (public rates API)
   var rc = $('#rate-calc');
   if (rc) {
-    var rout = $('#rate-out'), rbtn = rc.querySelector('button'), rseq = 0;
+    var rout = $('#rate-out'), rbtn = rc.querySelector('button[type=submit]'), rseq = 0, rlast = null;
     var inr = function (v) { return '₹' + Number(v).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
-    var PKG = { DOC: 'Document', NONDOC: 'Parcel', NON_DOC: 'Parcel' };
+    // The platform flags document rates; older responses only have the package code (DOC, DOCUMENT vs NON-DOC)
+    var isDoc = function (o) { return typeof o.document === 'boolean' ? o.document : /^doc/i.test(o.packageType || ''); };
     var rerr = function (m) { rout.innerHTML = '<div class="err" role="alert" style="margin-top:18px">' + esc(m) + '</div>'; };
-    rc.addEventListener('input', function () { rseq++; rout.innerHTML = ''; rbtn.disabled = false; rbtn.textContent = 'Check rates'; });
+
+    // Where each pincode is (area - city - district), from the courier platform's pincode master
+    var places = {}, pseq = {};
+    var place = function (name) {
+      var out = rc.querySelector('[data-place="' + name + '"]'), v = clean(rc.elements[name].value), my = pseq[name] = (pseq[name] || 0) + 1;
+      var show = function (p) {
+        if (pseq[name] !== my) return;
+        out.classList.toggle('miss', !!p && !p.matched);
+        out.innerHTML = !p ? '<span class="pill p-amber">Under development</span> Area lookup'
+          : p.matched ? esc([p.area, p.city, p.district].filter(Boolean).join(' - ') || p.state || '') : 'Pincode not found';
+      };
+      if (!/^[1-9][0-9]{5}$/.test(v)) { out.textContent = ''; out.classList.remove('miss'); return; }
+      if (places[v]) return show(places[v]);
+      out.textContent = 'Finding area…';
+      api('/public/rates/pincodes/' + v).then(function (r) {
+        var d = r.ok && r.body && (r.body.data || r.body);
+        if (d && typeof d.matched === 'boolean') { places[v] = d; show(d); } else show(null);
+      }, function () { show(null); });
+    };
+
+    // Document / non-document filter over the last rates, without asking the platform again
+    var render = function () {
+      if (!rlast) return;
+      var kind = rc.elements.kind.value;
+      var list = rlast.filter(function (o) { return !kind || (kind === 'DOC') === isDoc(o); });
+      if (!list.length) return rerr('No ' + (kind === 'DOC' ? 'document' : 'non-document') + ' rate for this shipment. Choose All to see the other rates.');
+      rout.innerHTML = '<div class="rate-grid">' + list.map(function (o, i) {
+        var row = function (a, b) { return '<tr><td>' + esc(a) + '</td><td>' + inr(b) + '</td></tr>'; };
+        return '<article class="rate-card"><div class="rate-top"><h3>' + esc(o.service) + '</h3>' + (i === 0 ? '<span class="pill p-green">Lowest</span>' : '') + '</div>' +
+          '<p>' + (isDoc(o) ? 'Document' : 'Non-document') + (o.deliveryDays == null ? '' : ' · about ' + (o.deliveryDays === 0 ? 'same day' : esc(o.deliveryDays) + (o.deliveryDays === 1 ? ' day' : ' days'))) + (o.remoteArea ? ' · remote area' : '') + '</p>' +
+          '<strong>' + inr(o.total) + '</strong><small>' + esc(o.chargeableWeightKg) + ' kg chargeable · including GST</small>' +
+          '<details><summary>View breakup</summary><table>' + row('Freight', o.freight) + o.charges.map(function (c) { return row(c.name, c.amount); }).join('') +
+          o.taxes.map(function (t) { return row(t.code + ' ' + t.percent + '%', t.amount); }).join('') + (+o.roundOff ? row('Round off', o.roundOff) : '') + '<tr class="sum"><td>Total</td><td>' + inr(o.total) + '</td></tr></table></details></article>';
+      }).join('') + '</div><p class="hint">Estimated rates for today. The weight, size and service at booking decide the final charge and delivery date.</p>';
+    };
+
+    rc.addEventListener('input', function (e) {
+      if (e.target.name === 'kind') return render();
+      if (e.target.name === 'from' || e.target.name === 'to') place(e.target.name);
+      rseq++; rlast = null; rout.innerHTML = ''; rbtn.disabled = false; rbtn.textContent = 'Check rates';
+    });
     rc.addEventListener('submit', function (e) {
       e.preventDefault();
       var f = rc.elements, pin = /^[1-9][0-9]{5}$/, num = function (n) { return f[n].value === '' ? null : +f[n].value; };
@@ -348,14 +389,8 @@
           if (r.status === 429) rerr('Too many rate checks. Please wait a minute and try again.'); else if (userMsg(r)) rerr(userMsg(r)); else rout.innerHTML = devNote('The online rate check');
           return;
         }
-        rout.innerHTML = '<div class="rate-grid">' + d.rates.map(function (o, i) {
-          var row = function (a, b) { return '<tr><td>' + esc(a) + '</td><td>' + inr(b) + '</td></tr>'; };
-          return '<article class="rate-card"><div class="rate-top"><h3>' + esc(o.service) + '</h3>' + (i === 0 ? '<span class="pill p-green">Lowest</span>' : '') + '</div>' +
-            '<p>' + esc(PKG[o.packageType] || o.packageType) + (o.deliveryDays == null ? '' : ' · about ' + (o.deliveryDays === 0 ? 'same day' : esc(o.deliveryDays) + (o.deliveryDays === 1 ? ' day' : ' days'))) + (o.remoteArea ? ' · remote area' : '') + '</p>' +
-            '<strong>' + inr(o.total) + '</strong><small>' + esc(o.chargeableWeightKg) + ' kg chargeable · including GST</small>' +
-            '<details><summary>View breakup</summary><table>' + row('Freight', o.freight) + o.charges.map(function (c) { return row(c.name, c.amount); }).join('') +
-            o.taxes.map(function (t) { return row(t.code + ' ' + t.percent + '%', t.amount); }).join('') + (+o.roundOff ? row('Round off', o.roundOff) : '') + '<tr class="sum"><td>Total</td><td>' + inr(o.total) + '</td></tr></table></details></article>';
-        }).join('') + '</div><p class="hint">Estimated rates for today. The weight, size and service at booking decide the final charge and delivery date.</p>';
+        rlast = d.rates;
+        render();
       }).catch(function () { if (my === rseq) rout.innerHTML = devNote('The online rate check'); })
         .then(function () { if (my === rseq) { rbtn.disabled = false; rbtn.textContent = 'Check rates'; } });
     });

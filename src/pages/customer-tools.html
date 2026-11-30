@@ -1,9 +1,14 @@
 <!--{"title":"Courier Rate &amp; Volumetric Weight Calculator | OCCPL","description":"Check OCCPL courier rates by pincode, weight and value, with GST breakup. Calculate volumetric weight and convert kg, lb, cm and inches.","nav":"/customer-tools/"}-->
 <section class="phead"><div class="wrap"><div class="eyebrow" style="color:#ffd6df">Customer tools</div><h1 style="margin-top:10px">Your delivery estimators</h1><p>Check our rates, work out the chargeable weight and convert units before you ship.</p></div></section>
 <section class="s" style="padding:56px 0 0"><div class="wrap"><div id="rate" class="card calc rates"><h2 style="font-size:24px">Rate calculator</h2><p style="color:var(--muted)">Enter the route and package to see our rates, cheapest first, with charges and GST.</p>
-<form id="rate-calc" class="form" novalidate><div class="rate-row">
-<label>From pincode<input class="input" name="from" inputmode="numeric" maxlength="6" placeholder="e.g. 411009" autocomplete="off" required></label>
-<label>To pincode<input class="input" name="to" inputmode="numeric" maxlength="6" placeholder="e.g. 400001" autocomplete="off" required></label>
+<form id="rate-calc" class="form" novalidate>
+<fieldset class="seg"><legend>Shipment type</legend>
+<label><input type="radio" name="kind" value="" checked><span>All</span></label>
+<label><input type="radio" name="kind" value="DOC"><span>Document</span></label>
+<label><input type="radio" name="kind" value="NONDOC"><span>Non-document</span></label></fieldset>
+<div class="rate-row">
+<label>From pincode<input class="input" name="from" inputmode="numeric" maxlength="6" placeholder="e.g. 411009" autocomplete="off" required><small class="pin-place" data-place="from" aria-live="polite"></small></label>
+<label>To pincode<input class="input" name="to" inputmode="numeric" maxlength="6" placeholder="e.g. 400001" autocomplete="off" required><small class="pin-place" data-place="to" aria-live="polite"></small></label>
 <label>Total weight (kg)<input class="input" name="kg" type="number" inputmode="decimal" min="0.001" max="99999" step="0.001" required></label>
 <label>Value (₹)<input class="input" name="value" type="number" inputmode="decimal" min="0" max="100000000" step="0.01" required></label>
 <button class="btn btn--red" type="submit">Check rates</button></div>
