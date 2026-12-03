@@ -225,43 +225,26 @@
         '<div class="route"><div><small>From</small><b>' + esc(t.fromCity || '—') + '</b></div><div class="prog" aria-hidden="true"><span style="width:' + pct + '%"></span></div><div style="text-align:right"><small>To</small><b>' + esc(t.toCity || '—') + '</b></div></div>' +
         '<div class="meta"><div><small>Booked on</small><b>' + fmtDate(t.bookingDate) + '</b></div><div><small>Expected delivery</small><b style="color:var(--success)">' + (status === 'DELIVERED' ? 'Delivered' : fmtDate(t.expectedDeliveryDate)) + '</b></div><div><small>Current status</small><b>' + esc(LABEL[status] || status) + '</b></div></div>' +
         partner + '<h2 style="font-size:18px;margin:28px 0 16px">Shipment journey</h2><div class="tl">' + steps + '</div></div>' +
-      '<div style="display:grid;gap:24px">' + podPanel(t) + '<div class="panel"><h2 style="font-size:18px">See full details</h2><p style="color:var(--muted);margin:8px 0 14px">Enter the <b>last 4 digits of the receiver\'s mobile number</b> to see addresses and current location.</p>' +
-        '<form id="verify" class="row" style="display:flex;gap:10px"><label class="sr" for="last4">Last 4 digits</label><input id="last4" class="input" inputmode="numeric" maxlength="4" pattern="\\d{4}" placeholder="e.g. 4321" required><button class="btn btn--red" type="submit">Verify</button></form><div id="detail" style="margin-top:14px"></div></div>' +
-        '<div class="panel help"><h2 style="font-size:18px">Need help?</h2><a href="#" id="complain">Raise a complaint about this shipment <span>→</span></a><a href="tel:+919370321219">Call customer care <span style="color:var(--primary-strong)">93703 21219</span></a><a href="mailto:info@occpllogistics.com">Email us <span>info@occpllogistics.com</span></a></div></div></div>';
-    $('#verify').addEventListener('submit', function (e) { e.preventDefault(); verify(); });
-    $('#complain').addEventListener('click', function (e) { e.preventDefault(); var d = $('#detail'); if (!d.dataset.ok) { $('#last4').focus(); d.innerHTML = '<p class="note">Verify with the last 4 digits first, then you can raise a complaint.</p>'; } else complaintForm(); });
-  }
-  var last4 = '';
-  function verify() {
-    var v = $('#last4').value.trim(), d = $('#detail');
-    if (!/^\d{4}$/.test(v)) { d.innerHTML = '<div class="err">Enter exactly 4 digits.</div>'; return; }
-    d.innerHTML = '<p class="hint">Checking…</p>';
-    api('/track/' + encodeURIComponent(current) + '/verify', { method: 'POST', body: JSON.stringify({ phoneLast4: v }) }).then(function (r) {
-      if (!r.ok) { d.innerHTML = r.status < 500 ? '<div class="err" role="alert">' + esc((r.body && r.body.message) || 'Those digits do not match this shipment.') + '</div>' : devNote('Shipment details'); return; }
-      last4 = v; d.dataset.ok = '1';
-      var x = r.body.data || r.body;
-      d.innerHTML = '<div class="kv"><div><small>Sender</small><span>' + esc(x.senderName) + '<br>' + esc(x.senderAddress) + '</span></div><div><small>Receiver</small><span>' + esc(x.receiverName) + '<br>' + esc(x.receiverAddress) + '</span></div>' +
-        (x.currentLocation ? '<div><small>Now at</small><span>' + esc(x.currentLocation) + '</span></div>' : '') + '</div>' +
-        ((x.tickets || []).length ? '<h3 style="font-size:16px;margin-top:16px">Your complaints</h3>' + x.tickets.map(function (k) { return '<p class="hint"><b>' + esc(k.ticketNumber) + '</b> · ' + esc(k.subject) + ' · <span class="pill p-grey">' + esc(k.status) + '</span></p>'; }).join('') : '');
-    }).catch(function () { d.innerHTML = devNote('Shipment details'); });
+      '<div style="display:grid;gap:24px">' + podPanel(t) + '<div class="panel help"><h2 style="font-size:18px">Need help?</h2><a href="#" id="complain">Raise a complaint about this shipment <span>→</span></a><div id="detail"></div><a href="tel:+919370321219">Call customer care <span style="color:var(--primary-strong)">93703 21219</span></a><a href="mailto:info@occpllogistics.com">Email us <span>info@occpllogistics.com</span></a></div></div></div>';
+    $('#complain').addEventListener('click', function (e) { e.preventDefault(); if (!$('#detail form')) complaintForm(); });
   }
   function complaintForm() {
     var d = $('#detail');
     var box = document.createElement('form'); box.className = 'form'; box.style.marginTop = '16px';
-    box.innerHTML = '<h3 style="font-size:16px">Raise a complaint</h3><label>Subject<input class="input" name="subject" maxlength="150" required></label><label>Message<textarea class="input" name="message" rows="4" maxlength="2000" required></textarea></label><button class="btn btn--red" type="submit">Send</button><div class="out"></div>';
+    box.innerHTML = '<h3 style="font-size:16px">Raise a complaint</h3><label>Last 4 digits of the receiver\'s mobile<input class="input" name="last4" inputmode="numeric" maxlength="4" pattern="\\d{4}" placeholder="e.g. 4321" required></label><label>Subject<input class="input" name="subject" maxlength="150" required></label><label>Message<textarea class="input" name="message" rows="4" maxlength="2000" required></textarea></label><button class="btn btn--red" type="submit">Send</button><div class="out"></div>';
     d.appendChild(box);
     box.addEventListener('submit', function (e) {
       e.preventDefault();
       var out = box.querySelector('.out'), btn = box.querySelector('button');
       btn.disabled = true;
       out.innerHTML = '<p class="hint">Sending…</p>';
-      api('/track/' + encodeURIComponent(current) + '/tickets', { method: 'POST', body: JSON.stringify({ phoneLast4: last4, subject: box.subject.value.trim(), message: box.message.value.trim() }) }).then(function (r) {
+      api('/track/' + encodeURIComponent(current) + '/tickets', { method: 'POST', body: JSON.stringify({ phoneLast4: box.last4.value.trim(), subject: box.subject.value.trim(), message: box.message.value.trim() }) }).then(function (r) {
         var k = r.body && (r.body.data || r.body);
         out.innerHTML = r.ok ? '<p class="pill p-green">✓ Complaint registered' + (k && k.ticketNumber ? ': ' + esc(k.ticketNumber) : '') + '. Our customer care will contact you within 3 working days.</p>' : userMsg(r) ? '<div class="err">' + esc(userMsg(r)) + '</div>' : devNote('Online complaints');
         btn.disabled = r.ok;
       }).catch(function () {
         btn.disabled = false;
-        out.innerHTML = '<div class="err" role="alert">We could not confirm your complaint was received. To avoid sending it twice, press Verify again to see your complaints, or call 93703 21219.</div>';
+        out.innerHTML = '<div class="err" role="alert">We could not confirm your complaint was received. To avoid sending it twice, please call 93703 21219 before sending it again.</div>';
       });
     });
   }
