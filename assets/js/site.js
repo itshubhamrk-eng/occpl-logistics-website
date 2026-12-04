@@ -567,7 +567,8 @@
         businessExperience: opt(f.businessExperience.value), logisticsExperience: f.logisticsExperience.value === 'true',
         monthlyTurnover: opt(f.monthlyTurnover.value), gstNumber: opt(f.gstNumber.value.toUpperCase()), udyamNumber: opt(f.udyamNumber.value.toUpperCase()),
         pincodes: pins().map(function (p) { return { pincode: p.pincode, services: p.services }; }),
-        consent: true, website: f.website.value
+        // Spam trap: a field people never see. Named hp_x7 so browser autofill (which fills "website") leaves it empty.
+        consent: true, website: f.hp_x7.value
       };
       var btn = $('#join-next');
       jbusy = true; btn.disabled = true; btn.textContent = 'Submitting…'; jerr('');
