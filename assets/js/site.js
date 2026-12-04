@@ -436,4 +436,174 @@
     conv.addEventListener('input', cv); cv();
   }
 
+  // ---- join with us: franchise partner application (courier platform's public partner-applications API)
+  var jf = $('#join-form');
+  if (jf) {
+    var jstep = 1, JSTEPS = 5, jplaces = {}, jseq = {}, jsent = false, jbusy = false;
+    var jerr = function (m) { $('#join-err').innerHTML = m ? '<div class="err" role="alert">' + esc(m) + '</div>' : ''; };
+    var PIN = /^[1-9][0-9]{5}$/;
+    var SERVICES = [['DOCUMENT', 'Document'], ['PARCEL', 'Parcel'], ['REVERSE_PICKUP', 'Reverse pickup']];
+    var TYPES = { SUPER: 'Super Franchise', BOOKING: 'Booking Franchise', DELIVERY: 'Delivery Franchise' };
+    var mobileOf = function (v) { var d = String(v || '').replace(/\D/g, ''); if (d.length === 12 && d.indexOf('91') === 0) d = d.slice(2); else if (d.length === 11 && d[0] === '0') d = d.slice(1); return /^[6-9][0-9]{9}$/.test(d) ? d : null; };
+
+    // Where a PIN code is, from the courier platform's pincode master (same lookup as the rate calculator)
+    var lookup = function (out, v, key) {
+      var my = jseq[key] = (jseq[key] || 0) + 1;
+      var show = function (p) {
+        if (jseq[key] !== my) return;
+        out.classList.toggle('miss', !!p && !p.matched);
+        out.textContent = !p ? '' : p.matched ? [p.area, p.city, p.district, p.state].filter(function (x, i, a) { return x && a.indexOf(x) === i; }).join(' - ') : 'PIN code not found. Check it, or continue if it is correct.';
+      };
+      if (!PIN.test(v)) { out.textContent = ''; out.classList.remove('miss'); return; }
+      if (jplaces[v]) return show(jplaces[v]);
+      out.textContent = 'Finding area…';
+      api('/public/rates/pincodes/' + v).then(function (r) {
+        var d = r.ok && r.body && (r.body.data || r.body);
+        if (d && typeof d.matched === 'boolean') { jplaces[v] = d; show(d); } else show(null);
+      }, function () { show(null); });
+    };
+
+    var pinRow = function (value) {
+      var row = document.createElement('div'), n = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+      row.className = 'join-pin';
+      row.innerHTML = '<label>PIN code<input class="input" data-pin inputmode="numeric" maxlength="6" placeholder="6 digits" autocomplete="off"><small class="pin-place" aria-live="polite"></small></label>' +
+        '<fieldset class="seg" aria-label="Services">' + SERVICES.map(function (s) { return '<label><input type="checkbox" value="' + s[0] + '" name="svc-' + n + '" checked> ' + s[1] + '</label>'; }).join('') + '</fieldset>' +
+        '<button type="button" class="rm" aria-label="Remove this PIN code">Remove</button>';
+      var input = row.querySelector('[data-pin]');
+      input.value = value || '';
+      input.addEventListener('input', function () { input.value = input.value.replace(/\D/g, '').slice(0, 6); lookup(row.querySelector('.pin-place'), input.value, n); });
+      row.querySelector('.rm').addEventListener('click', function () { row.remove(); if (!$('#join-pins').children.length) pinRow(); });
+      $('#join-pins').appendChild(row);
+      if (value) lookup(row.querySelector('.pin-place'), value, n);
+      return input;
+    };
+    var pins = function () {
+      return $$('.join-pin', jf).map(function (row) {
+        return { pincode: row.querySelector('[data-pin]').value.trim(), services: $$('input[type=checkbox]:checked', row).map(function (c) { return c.value; }), row: row };
+      });
+    };
+    $('#join-add-pin').addEventListener('click', function () { if (pins().length >= 50) return jerr('You can add up to 50 PIN codes.'); pinRow().focus(); });
+
+    var f = jf.elements;
+    f.officePincode.addEventListener('input', function () { f.officePincode.value = f.officePincode.value.replace(/\D/g, '').slice(0, 6); lookup($('[data-place=office]', jf), f.officePincode.value, 'office'); });
+    f.mobile.addEventListener('input', function () { jsent = false; $('#join-send').textContent = 'Send code'; $('#join-otp-msg').textContent = ''; });
+
+    // Checks one step; returns false (and says why) when something is missing
+    var check = function (s) {
+      var bad = function (el, m) { jerr(m); if (el && el.focus) el.focus(); return false; };
+      if (s === 1) {
+        if (!PIN.test(f.officePincode.value)) return bad(f.officePincode, 'Enter your office’s 6-digit PIN code.');
+        if (f.officeAddress.value.trim().length < 10) return bad(f.officeAddress, 'Enter the full office address.');
+      }
+      if (s === 2) {
+        if (f.ownerName.value.trim().length < 2) return bad(f.ownerName, 'Enter the applicant’s name.');
+        if (!mobileOf(f.mobile.value)) return bad(f.mobile, 'Enter a valid 10-digit mobile number.');
+        if (f.whatsapp.value.trim() && !mobileOf(f.whatsapp.value)) return bad(f.whatsapp, 'Enter a valid 10-digit WhatsApp number, or leave it empty.');
+        if (f.email.value.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email.value.trim())) return bad(f.email, 'Enter a valid e-mail address, or leave it empty.');
+        if (f.gstNumber.value.trim() && !/^[0-9]{2}[A-Z0-9]{13}$/i.test(f.gstNumber.value.trim())) return bad(f.gstNumber, 'A GST number has 15 characters, e.g. 27ABCDE1234F1Z5.');
+        if (!f.businessExperience.value) return bad(f.businessExperience, 'Select your business experience.');
+        if (!f.logisticsExperience.value) return bad(f.logisticsExperience, 'Tell us if you have logistics / courier experience.');
+        if (!f.monthlyTurnover.value) return bad(f.monthlyTurnover, 'Select your monthly business turnover.');
+      }
+      if (s === 3 && !jf.querySelector('[name=franchiseType]:checked')) return bad(jf.querySelector('[name=franchiseType]'), 'Choose a franchise type.');
+      if (s === 4) {
+        var list = pins(), seen = {};
+        if (!list.length) return bad(null, 'Add at least one PIN code.');
+        for (var i = 0; i < list.length; i++) {
+          var p = list[i], input = p.row.querySelector('[data-pin]');
+          if (!PIN.test(p.pincode)) return bad(input, 'Enter a 6-digit PIN code in row ' + (i + 1) + '.');
+          if (seen[p.pincode]) return bad(input, 'PIN code ' + p.pincode + ' is added twice.');
+          if (!p.services.length) return bad(input, 'Tick at least one service for PIN code ' + p.pincode + '.');
+          seen[p.pincode] = true;
+        }
+      }
+      jerr('');
+      return true;
+    };
+
+    var review = function () {
+      var kv = function (rows) { return '<div class="kv">' + rows.filter(function (r) { return r[1]; }).map(function (r) { return '<div><small>' + r[0] + '</small><span>' + esc(r[1]) + '</span></div>'; }).join('') + '</div>'; };
+      var t = (jf.querySelector('[name=franchiseType]:checked') || {}).value, place = jplaces[f.officePincode.value];
+      var label = {}; SERVICES.forEach(function (s) { label[s[0]] = s[1]; });
+      $('#join-review').innerHTML = '<h3>Applicant</h3>' + kv([['Name', f.ownerName.value.trim()], ['Firm', f.firmName.value.trim()], ['Mobile', mobileOf(f.mobile.value)],
+        ['WhatsApp', mobileOf(f.whatsapp.value) || ''], ['E-mail', f.email.value.trim()], ['GST', f.gstNumber.value.trim().toUpperCase()], ['Udyam', f.udyamNumber.value.trim().toUpperCase()],
+        ['Experience', f.businessExperience.value], ['Logistics', f.logisticsExperience.value === 'true' ? 'Yes' : 'No'], ['Turnover', f.monthlyTurnover.value]]) +
+        '<h3>Office</h3>' + kv([['PIN code', f.officePincode.value + (place && place.matched ? ' (' + [place.area, place.district].filter(Boolean).join(', ') + ')' : '')], ['Address', f.officeAddress.value.trim()]]) +
+        '<h3>Franchise</h3>' + kv([['Type', TYPES[t]]]) +
+        '<h3>PIN codes (' + pins().length + ')</h3>' + kv(pins().map(function (p) { return [p.pincode, p.services.map(function (s) { return label[s]; }).join(', ')]; }));
+      $('#join-otp-to').textContent = 'We will send a 6-digit code to ' + mobileOf(f.mobile.value) + '.';
+    };
+
+    var go = function (s) {
+      jstep = s;
+      $$('fieldset[data-step]', jf).forEach(function (fs) { fs.hidden = +fs.getAttribute('data-step') !== s; });
+      $$('.join-bar li').forEach(function (li, i) { li.classList.toggle('on', i < s); });
+      $('#join-step').textContent = 'Step ' + s + ' of ' + JSTEPS;
+      $('#join-title').textContent = jf.querySelector('fieldset[data-step="' + s + '"]').getAttribute('data-title');
+      $('#join-back').hidden = s === 1;
+      $('#join-next').textContent = s === JSTEPS ? 'Submit application' : s === JSTEPS - 1 ? 'Review application' : 'Continue';
+      if (s === JSTEPS) review();
+      jerr('');
+      $('#apply').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    };
+    $('#join-back').addEventListener('click', function () { if (jstep > 1) go(jstep - 1); });
+
+    var failed = function (r, what) {
+      if (r && r.status === 429) return jerr('Too many attempts. Please wait a few minutes and try again.');
+      if (userMsg(r)) return jerr(userMsg(r));
+      jerr(what + ' did not work just now. Please try again, or call 93703 21219.');
+    };
+
+    $('#join-send').addEventListener('click', function () {
+      var b = this, m = mobileOf(f.mobile.value);
+      if (!m) return jerr('Enter a valid mobile number on step 2.');
+      b.disabled = true; b.textContent = 'Sending…'; jerr('');
+      api('/public/partner-applications/otp', { method: 'POST', body: JSON.stringify({ mobile: m }) }).then(function (r) {
+        var d = r.body && (r.body.data || r.body);
+        if (r.ok && d && d.sent) {
+          jsent = true;
+          $('#join-otp-msg').textContent = 'Code sent to ' + m + '. It is valid for ' + Math.round((d.expiresInSeconds || 600) / 60) + ' minutes.';
+          f.code.focus();
+        } else failed(r, 'Sending the code');
+      }).catch(function () { failed(null, 'Sending the code'); })
+        .then(function () { b.disabled = false; b.textContent = jsent ? 'Resend code' : 'Send code'; });
+    });
+
+    jf.addEventListener('submit', function (e) {
+      e.preventDefault();
+      if (jbusy) return;
+      if (jstep < JSTEPS) { if (check(jstep)) go(jstep + 1); return; }
+      for (var s = 1; s < JSTEPS; s++) if (!check(s)) return go(s), check(s);
+      if (!f.consent.checked) { jerr('Please tick the box to confirm your details.'); return f.consent.focus(); }
+      if (!jsent) { jerr('Send the code to your mobile first, then enter it.'); return $('#join-send').focus(); }
+      var code = f.code.value.replace(/\D/g, '');
+      if (code.length !== 6) { jerr('Enter the 6-digit code sent to your mobile.'); return f.code.focus(); }
+      var opt = function (v) { v = String(v || '').trim(); return v || null; };
+      var body = {
+        mobile: mobileOf(f.mobile.value), code: code, franchiseType: jf.querySelector('[name=franchiseType]:checked').value,
+        ownerName: f.ownerName.value.trim(), firmName: opt(f.firmName.value), whatsapp: mobileOf(f.whatsapp.value), email: opt(f.email.value),
+        officePincode: f.officePincode.value, officeAddress: f.officeAddress.value.trim(),
+        businessExperience: opt(f.businessExperience.value), logisticsExperience: f.logisticsExperience.value === 'true',
+        monthlyTurnover: opt(f.monthlyTurnover.value), gstNumber: opt(f.gstNumber.value.toUpperCase()), udyamNumber: opt(f.udyamNumber.value.toUpperCase()),
+        pincodes: pins().map(function (p) { return { pincode: p.pincode, services: p.services }; }),
+        consent: true, website: f.website.value
+      };
+      var btn = $('#join-next');
+      jbusy = true; btn.disabled = true; btn.textContent = 'Submitting…'; jerr('');
+      api('/public/partner-applications', { method: 'POST', body: JSON.stringify(body) }).then(function (r) {
+        var d = r.body && (r.body.data || r.body);
+        if (!r.ok || !d || !d.referenceNo) return failed(r, 'Submitting the application');
+        $('#join-app').innerHTML = '<div class="join-done" role="status"><span class="pill p-green">' + (d.alreadyApplied ? 'Already received' : 'Application received') + '</span>' +
+          '<h2 style="font-size:28px">' + (d.alreadyApplied ? 'You have already applied' : 'Thank you for applying') + '</h2><p style="margin:0;color:var(--muted)">Your reference number</p><div class="ref">' + esc(d.referenceNo) + '</div>' +
+          '<p style="max-width:560px;margin:0;color:var(--muted)">' + (d.alreadyApplied ? 'We already have an application from this mobile number and our team is working on it.' : 'We have sent the reference number to your mobile.') +
+          ' Our franchise team will call you within 2–3 working days. Keep the reference number handy when you contact us.</p>' +
+          '<p class="dev-btns" style="justify-content:center"><a class="btn btn--line" href="tel:+919370321219">Call 93703 21219</a><a class="btn btn--soft" href="https://wa.me/919763921219?text=' + encodeURIComponent('Hello OCCPL Logistics, franchise application ' + d.referenceNo + ': ') + '" rel="noopener">WhatsApp us</a></p></div>';
+        $('#apply').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }).catch(function () { failed(null, 'Submitting the application'); })
+        .then(function () { jbusy = false; if (document.body.contains(btn)) { btn.disabled = false; btn.textContent = 'Submit application'; } });
+    });
+
+    pinRow();
+  }
+
 })();

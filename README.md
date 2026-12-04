@@ -5,7 +5,7 @@ OCCPL staff app (crimson gradient, indigo accent, Outfit font), with **live trac
 
 ## Pages
 Home · About · Services · Track (with **Scan to track**) · Branches · Customer Tools (volumetric weight, conversion
-factors, rate enquiry) · Pickup Request · Business Opportunities · Careers · Contact · FAQ · Prohibited Items ·
+factors, rate enquiry) · Pickup Request · Business Opportunities · Join with us · Careers · Contact · FAQ · Prohibited Items ·
 Terms & Conditions · Privacy Policy · Pricing · Cancellation & Refund Policy · Shipping & Delivery Policy · 404. Content comes from the old WordPress site.
 
 ## How tracking works
@@ -33,7 +33,22 @@ same fields as the old website, **including the consignee's address, phone and p
 browser's built-in barcode reader; browsers without one (e.g. iPhone Safari) load a ZXing-based reader from
 cdn.jsdelivr.net the first time Scan is used. The camera needs HTTPS (or localhost).
 
-Enquiry forms (rate, pickup, contact, partners, careers) open the visitor's email app addressed to
+**Join with us** (`/join/`): a 5-step franchise partner application:
+1. Office PIN code and address.
+2. Applicant details. No documents are asked for: KYC comes later, for shortlisted applicants.
+3. Franchise type: Super, Booking or Delivery.
+4. Serviceable PIN codes, with services for each.
+5. Review, consent and mobile code.
+
+| Action | Endpoint |
+|---|---|
+| Send the mobile code (SMS) | `POST /api/v1/public/partner-applications/otp` `{ mobile }` |
+| Submit | `POST /api/v1/public/partner-applications` (returns `{ referenceNo: "FR-000123", alreadyApplied }`) |
+
+nginx forwards these two paths only (POST, 10 a minute per visitor). Applications are reviewed in the staff app under
+Administration → Partner Applications. The delivery partner and business client forms are not built yet.
+
+Other enquiry forms (rate, pickup, contact, delivery partners, clients, careers) open the visitor's email app addressed to
 info@occpllogistics.com; the website stores nothing.
 
 ## Develop
