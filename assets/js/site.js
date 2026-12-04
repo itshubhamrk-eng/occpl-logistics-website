@@ -204,6 +204,17 @@
       (proofs ? '<h3 style="font-size:16px;margin-top:16px">Proof photos</h3><div class="pod">' + proofs + '</div>' : '') +
       (!main && !proofs ? '<p class="hint">No delivery photo was uploaded for this shipment.</p>' : '') + '</div>';
   }
+  // Sender, receiver (name, address, phone) and where the shipment is now: sent with the tracking answer, no verification.
+  function partiesPanel(t) {
+    var w = t.parties;
+    if (!w) return '';
+    function phone(n) { var d = String(n || '').replace(/[^\d+]/g, ''); return d ? '<br><a href="tel:' + esc(d) + '">' + esc(n) + '</a>' : ''; }
+    function who(name, addr, tel) { return name || addr || tel ? '<span>' + esc(name || '—') + (addr ? '<br>' + esc(addr) : '') + phone(tel) + '</span>' : '<span>—</span>'; }
+    return '<div class="panel"><h2 style="font-size:18px">Shipment details</h2><div class="kv" style="margin-top:12px">' +
+      '<div><small>From (sender)</small>' + who(w.senderName, w.senderAddress, w.senderContact) + '</div>' +
+      '<div><small>To (receiver)</small>' + who(w.receiverName, w.receiverAddress, w.receiverContact) + '</div>' +
+      (w.currentLocation ? '<div><small>Now at</small><span>' + esc(w.currentLocation) + '</span></div>' : '') + '</div></div>';
+  }
   function render(t) {
     var back = backLink();
     var status = t.status, idx = -1;
@@ -225,7 +236,7 @@
         '<div class="route"><div><small>From</small><b>' + esc(t.fromCity || '—') + '</b></div><div class="prog" aria-hidden="true"><span style="width:' + pct + '%"></span></div><div style="text-align:right"><small>To</small><b>' + esc(t.toCity || '—') + '</b></div></div>' +
         '<div class="meta"><div><small>Booked on</small><b>' + fmtDate(t.bookingDate) + '</b></div><div><small>Expected delivery</small><b style="color:var(--success)">' + (status === 'DELIVERED' ? 'Delivered' : fmtDate(t.expectedDeliveryDate)) + '</b></div><div><small>Current status</small><b>' + esc(LABEL[status] || status) + '</b></div></div>' +
         partner + '<h2 style="font-size:18px;margin:28px 0 16px">Shipment journey</h2><div class="tl">' + steps + '</div></div>' +
-      '<div style="display:grid;gap:24px">' + podPanel(t) + '<div class="panel help"><h2 style="font-size:18px">Need help?</h2><a href="#" id="complain">Raise a complaint about this shipment <span>→</span></a><div id="detail"></div><a href="tel:+919370321219">Call customer care <span style="color:var(--primary-strong)">93703 21219</span></a><a href="mailto:info@occpllogistics.com">Email us <span>info@occpllogistics.com</span></a></div></div></div>';
+      '<div style="display:grid;gap:24px">' + partiesPanel(t) + podPanel(t) + '<div class="panel help"><h2 style="font-size:18px">Need help?</h2><a href="#" id="complain">Raise a complaint about this shipment <span>→</span></a><div id="detail"></div><a href="tel:+919370321219">Call customer care <span style="color:var(--primary-strong)">93703 21219</span></a><a href="mailto:info@occpllogistics.com">Email us <span>info@occpllogistics.com</span></a></div></div></div>';
     $('#complain').addEventListener('click', function (e) { e.preventDefault(); if (!$('#detail form')) complaintForm(); });
   }
   function complaintForm() {
