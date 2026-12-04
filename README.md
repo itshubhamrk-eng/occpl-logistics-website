@@ -38,14 +38,13 @@ cdn.jsdelivr.net the first time Scan is used. The camera needs HTTPS (or localho
 2. Applicant details. No documents are asked for: KYC comes later, for shortlisted applicants.
 3. Franchise type: Super, Booking or Delivery.
 4. Serviceable PIN codes, with services for each.
-5. Review, consent and mobile code.
+5. Review and consent. No SMS code is asked for.
 
 | Action | Endpoint |
 |---|---|
-| Send the mobile code (SMS) | `POST /api/v1/public/partner-applications/otp` `{ mobile }` |
 | Submit | `POST /api/v1/public/partner-applications` (returns `{ referenceNo: "FR-000123", alreadyApplied }`) |
 
-nginx forwards these two paths only (POST, 10 a minute per visitor). Applications are reviewed in the staff app under
+nginx forwards only this path and `/otp` (kept for a later SMS check) (POST, 10 a minute per visitor). Applications are reviewed in the staff app under
 Administration → Partner Applications. The delivery partner and business client forms are not built yet.
 
 Other enquiry forms (rate, pickup, contact, delivery partners, clients, careers) open the visitor's email app addressed to

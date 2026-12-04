@@ -439,7 +439,7 @@
   // ---- join with us: franchise partner application (courier platform's public partner-applications API)
   var jf = $('#join-form');
   if (jf) {
-    var jstep = 1, JSTEPS = 5, jplaces = {}, jseq = {}, jsent = false, jbusy = false;
+    var jstep = 1, JSTEPS = 5, jplaces = {}, jseq = {}, jbusy = false;
     var jerr = function (m) { $('#join-err').innerHTML = m ? '<div class="err" role="alert">' + esc(m) + '</div>' : ''; };
     var PIN = /^[1-9][0-9]{5}$/;
     var SERVICES = [['DOCUMENT', 'Document'], ['PARCEL', 'Parcel'], ['REVERSE_PICKUP', 'Reverse pickup']];
@@ -486,7 +486,6 @@
 
     var f = jf.elements;
     f.officePincode.addEventListener('input', function () { f.officePincode.value = f.officePincode.value.replace(/\D/g, '').slice(0, 6); lookup($('[data-place=office]', jf), f.officePincode.value, 'office'); });
-    f.mobile.addEventListener('input', function () { jsent = false; $('#join-send').textContent = 'Send code'; $('#join-otp-msg').textContent = ''; });
 
     // Checks one step; returns false (and says why) when something is missing
     var check = function (s) {
@@ -531,7 +530,6 @@
         '<h3>Office</h3>' + kv([['PIN code', f.officePincode.value + (place && place.matched ? ' (' + [place.area, place.district].filter(Boolean).join(', ') + ')' : '')], ['Address', f.officeAddress.value.trim()]]) +
         '<h3>Franchise</h3>' + kv([['Type', TYPES[t]]]) +
         '<h3>PIN codes (' + pins().length + ')</h3>' + kv(pins().map(function (p) { return [p.pincode, p.services.map(function (s) { return label[s]; }).join(', ')]; }));
-      $('#join-otp-to').textContent = 'We will send a 6-digit code to ' + mobileOf(f.mobile.value) + '.';
     };
 
     var go = function (s) {
@@ -546,6 +544,7 @@
       jerr('');
       $('#apply').scrollIntoView({ behavior: 'smooth', block: 'start' });
     };
+    f.consent.addEventListener('change', function () { if (f.consent.checked) jerr(''); });
     $('#join-back').addEventListener('click', function () { if (jstep > 1) go(jstep - 1); });
 
     var failed = function (r, what) {
@@ -554,33 +553,15 @@
       jerr(what + ' did not work just now. Please try again, or call 93703 21219.');
     };
 
-    $('#join-send').addEventListener('click', function () {
-      var b = this, m = mobileOf(f.mobile.value);
-      if (!m) return jerr('Enter a valid mobile number on step 2.');
-      b.disabled = true; b.textContent = 'Sending…'; jerr('');
-      api('/public/partner-applications/otp', { method: 'POST', body: JSON.stringify({ mobile: m }) }).then(function (r) {
-        var d = r.body && (r.body.data || r.body);
-        if (r.ok && d && d.sent) {
-          jsent = true;
-          $('#join-otp-msg').textContent = 'Code sent to ' + m + '. It is valid for ' + Math.round((d.expiresInSeconds || 600) / 60) + ' minutes.';
-          f.code.focus();
-        } else failed(r, 'Sending the code');
-      }).catch(function () { failed(null, 'Sending the code'); })
-        .then(function () { b.disabled = false; b.textContent = jsent ? 'Resend code' : 'Send code'; });
-    });
-
     jf.addEventListener('submit', function (e) {
       e.preventDefault();
       if (jbusy) return;
       if (jstep < JSTEPS) { if (check(jstep)) go(jstep + 1); return; }
       for (var s = 1; s < JSTEPS; s++) if (!check(s)) return go(s), check(s);
       if (!f.consent.checked) { jerr('Please tick the box to confirm your details.'); return f.consent.focus(); }
-      if (!jsent) { jerr('Send the code to your mobile first, then enter it.'); return $('#join-send').focus(); }
-      var code = f.code.value.replace(/\D/g, '');
-      if (code.length !== 6) { jerr('Enter the 6-digit code sent to your mobile.'); return f.code.focus(); }
       var opt = function (v) { v = String(v || '').trim(); return v || null; };
       var body = {
-        mobile: mobileOf(f.mobile.value), code: code, franchiseType: jf.querySelector('[name=franchiseType]:checked').value,
+        mobile: mobileOf(f.mobile.value), franchiseType: jf.querySelector('[name=franchiseType]:checked').value,
         ownerName: f.ownerName.value.trim(), firmName: opt(f.firmName.value), whatsapp: mobileOf(f.whatsapp.value), email: opt(f.email.value),
         officePincode: f.officePincode.value, officeAddress: f.officeAddress.value.trim(),
         businessExperience: opt(f.businessExperience.value), logisticsExperience: f.logisticsExperience.value === 'true',
@@ -595,7 +576,7 @@
         if (!r.ok || !d || !d.referenceNo) return failed(r, 'Submitting the application');
         $('#join-app').innerHTML = '<div class="join-done" role="status"><span class="pill p-green">' + (d.alreadyApplied ? 'Already received' : 'Application received') + '</span>' +
           '<h2 style="font-size:28px">' + (d.alreadyApplied ? 'You have already applied' : 'Thank you for applying') + '</h2><p style="margin:0;color:var(--muted)">Your reference number</p><div class="ref">' + esc(d.referenceNo) + '</div>' +
-          '<p style="max-width:560px;margin:0;color:var(--muted)">' + (d.alreadyApplied ? 'We already have an application from this mobile number and our team is working on it.' : 'We have sent the reference number to your mobile.') +
+          '<p style="max-width:560px;margin:0;color:var(--muted)">' + (d.alreadyApplied ? 'We already have an application from this mobile number and our team is working on it.' : 'Please note it down.') +
           ' Our franchise team will call you within 2–3 working days. Keep the reference number handy when you contact us.</p>' +
           '<p class="dev-btns" style="justify-content:center"><a class="btn btn--line" href="tel:+919370321219">Call 93703 21219</a><a class="btn btn--soft" href="https://wa.me/919763921219?text=' + encodeURIComponent('Hello OCCPL Logistics, franchise application ' + d.referenceNo + ': ') + '" rel="noopener">WhatsApp us</a></p></div>';
         $('#apply').scrollIntoView({ behavior: 'smooth', block: 'start' });
