@@ -180,7 +180,6 @@ footer{padding-bottom:92px}
 .join-pin .seg input{position:static;opacity:1;pointer-events:auto;accent-color:var(--primary)}.join-pin .rm{background:none;border:0;color:var(--danger);font:600 15px Outfit,sans-serif;cursor:pointer;min-height:54px}
 .join-review{display:grid;gap:10px}.join-review .kv{margin:0}.join-review h3{font-size:17px;margin-top:6px}
 .join-consent{display:flex!important;gap:10px;align-items:flex-start;grid-template-columns:none}.join-consent input{margin-top:5px;accent-color:var(--primary);width:18px;height:18px;flex:none}
-.join-otp{padding:16px;border-radius:14px;background:var(--brand-50);display:grid;gap:10px}
 .join-nav{display:flex;justify-content:space-between;gap:10px;margin-top:6px}.join-nav #join-next{margin-left:auto}
 .join-done{text-align:center;display:grid;gap:12px;justify-items:center;padding:20px 0}.join-done .ref{font:700 34px Outfit,sans-serif;color:var(--primary-strong);letter-spacing:.02em}
 @media (max-width:700px){.join-pin{grid-template-columns:1fr}.join-pin .seg{flex-wrap:wrap}.join-pin .rm{min-height:0;justify-self:start;padding:0}.join .form .two{grid-template-columns:1fr}.join-types{grid-template-columns:1fr}}
