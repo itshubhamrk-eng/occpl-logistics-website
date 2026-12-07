@@ -14,8 +14,7 @@ The Track page calls the courier platform's **public** endpoints (no login, no k
 | Action | Endpoint |
 |---|---|
 | Track | `GET /api/v1/track/{number}` (AWB or shipment number) |
-| Track, with proof of delivery and all proof photos (`pod`, no verification) | same `GET /api/v1/track/{number}` |
-| Sender, receiver (name, address, phone) and current location (`parties`, no verification) | same `GET /api/v1/track/{number}` |
+| Sender, receiver, proof of delivery and all proof photos, after the last 4 digits of the receiver's mobile | `POST /api/v1/track/{number}/verify` |
 | Raise a complaint | `POST /api/v1/track/{number}/tickets` `{ phoneLast4, subject, message }` (opens a ticket in the staff app) |
 
 The browser calls `/api/v1/track/...` on the website's own domain; nginx forwards only that path to the backend

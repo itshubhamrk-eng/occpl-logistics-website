@@ -187,9 +187,9 @@
       '<div style="display:grid;gap:24px"><div class="panel"><h2 style="font-size:18px">Shipment details</h2>' + carrier + '</div>' +
       '<div class="panel help"><h2 style="font-size:18px">Need help?</h2><a href="tel:+919370321219">Call customer care <span style="color:var(--primary-strong)">93703 21219</span></a><a href="mailto:info@occpllogistics.com">Email us <span>info@occpllogistics.com</span></a></div></div></div>';
   }
-  // Proof of delivery and every proof photo, shown to anyone tracking (the platform sends them with the tracking answer).
-  function podPanel(t) {
-    var pod = t.pod, photos = (pod && pod.proofPhotos) || [];
+  // Proof of delivery and every proof photo: x is the answer to the phone check (verify), never the open tracking answer.
+  function podPanel(t, x) {
+    var pod = x.pod, photos = (pod && pod.proofPhotos) || [];
     if (!pod) return t.status === 'DELIVERED' && !t.carrier ? '<div class="panel"><h2 style="font-size:18px">Proof of delivery</h2><p class="hint">Proof of delivery is not available for this shipment yet.</p></div>' : '';
     function img(url, alt, note) { return /^(https?:|data:image\/)/i.test(url || '') ? '<a href="' + esc(url) + '" target="_blank" rel="noopener"><img src="' + esc(url) + '" alt="' + alt + '"></a>' + (note ? '<small>' + esc(note) + '</small>' : '') : ''; }
     var facts = [];
@@ -204,16 +204,35 @@
       (proofs ? '<h3 style="font-size:16px;margin-top:16px">Proof photos</h3><div class="pod">' + proofs + '</div>' : '') +
       (!main && !proofs ? '<p class="hint">No delivery photo was uploaded for this shipment.</p>' : '') + '</div>';
   }
-  // Sender, receiver (name, address, phone) and where the shipment is now: sent with the tracking answer, no verification.
-  function partiesPanel(t) {
-    var w = t.parties;
-    if (!w) return '';
+  // Sender and receiver (name, address, phone): only after the phone check.
+  function partiesPanel(w) {
     function phone(n) { var d = String(n || '').replace(/[^\d+]/g, ''); return d ? '<br><a href="tel:' + esc(d) + '">' + esc(n) + '</a>' : ''; }
     function who(name, addr, tel) { return name || addr || tel ? '<span>' + esc(name || '—') + (addr ? '<br>' + esc(addr) : '') + phone(tel) + '</span>' : '<span>—</span>'; }
     return '<div class="panel"><h2 style="font-size:18px">Shipment details</h2><div class="kv" style="margin-top:12px">' +
       '<div><small>From (sender)</small>' + who(w.senderName, w.senderAddress, w.senderContact) + '</div>' +
-      '<div><small>To (receiver)</small>' + who(w.receiverName, w.receiverAddress, w.receiverContact) + '</div>' +
-      (w.currentLocation ? '<div><small>Now at</small><span>' + esc(w.currentLocation) + '</span></div>' : '') + '</div></div>';
+      '<div><small>To (receiver)</small>' + who(w.receiverName, w.receiverAddress, w.receiverContact) + '</div></div></div>';
+  }
+  // Shipment numbers can be guessed, so names, addresses and photos need the last 4 digits of the receiver's mobile.
+  function lockedPanel(t) {
+    if (t.carrier) return '';
+    return '<div class="panel"><h2 style="font-size:18px">See full details</h2><p style="color:var(--muted);margin:8px 0 14px">Enter the <b>last 4 digits of the receiver\'s mobile number</b> to see the sender, receiver and delivery photos.</p>' +
+      '<form id="verify" class="row" style="display:flex;gap:10px"><label class="sr" for="last4">Last 4 digits of the receiver\'s mobile</label><input id="last4" class="input" inputmode="numeric" autocomplete="off" maxlength="4" pattern="\\d{4}" placeholder="e.g. 4321" required><button class="btn btn--red" type="submit">Show</button></form><div id="verify-out" style="margin-top:14px"></div></div>';
+  }
+  function verify(t) {
+    var n = current, form = $('#verify'), out = $('#verify-out'), btn = form.querySelector('button'), v = $('#last4').value.trim();
+    if (!/^\d{4}$/.test(v)) { out.innerHTML = '<div class="err" role="alert">Enter exactly 4 digits.</div>'; return; }
+    btn.disabled = true;
+    out.innerHTML = '<p class="hint">Checking…</p>';
+    api('/track/' + encodeURIComponent(n) + '/verify', { method: 'POST', body: JSON.stringify({ phoneLast4: v }) }).then(function (r) {
+      if (current !== n || !document.body.contains(form)) return;
+      if (r.ok) { var x = r.body.data || r.body; $('#private').innerHTML = partiesPanel(x) + podPanel(t, x); return; }
+      btn.disabled = false;
+      out.innerHTML = r.status === 429 ? '<div class="err" role="alert">Too many attempts. Please try again later.</div>' : userMsg(r) ? '<div class="err" role="alert">' + esc(userMsg(r)) + '</div>' : devNote('Shipment details');
+    }).catch(function () {
+      if (current !== n || !document.body.contains(form)) return;
+      btn.disabled = false;
+      out.innerHTML = devNote('Shipment details');
+    });
   }
   function render(t) {
     var back = backLink();
@@ -235,8 +254,10 @@
         '<span class="pill ' + (BADGE[status] || 'p-info') + '">● ' + esc(LABEL[status] || status) + '</span></div>' +
         '<div class="route"><div><small>From</small><b>' + esc(t.fromCity || '—') + '</b></div><div class="prog" aria-hidden="true"><span style="width:' + pct + '%"></span></div><div style="text-align:right"><small>To</small><b>' + esc(t.toCity || '—') + '</b></div></div>' +
         '<div class="meta"><div><small>Booked on</small><b>' + fmtDate(t.bookingDate) + '</b></div><div><small>Expected delivery</small><b style="color:var(--success)">' + (status === 'DELIVERED' ? 'Delivered' : fmtDate(t.expectedDeliveryDate)) + '</b></div><div><small>Current status</small><b>' + esc(LABEL[status] || status) + '</b></div></div>' +
-        partner + '<h2 style="font-size:18px;margin:28px 0 16px">Shipment journey</h2><div class="tl">' + steps + '</div></div>' +
-      '<div style="display:grid;gap:24px">' + partiesPanel(t) + podPanel(t) + '<div class="panel help"><h2 style="font-size:18px">Need help?</h2><a href="#" id="complain">Raise a complaint about this shipment <span>→</span></a><div id="detail"></div><a href="tel:+919370321219">Call customer care <span style="color:var(--primary-strong)">93703 21219</span></a><a href="mailto:info@occpllogistics.com">Email us <span>info@occpllogistics.com</span></a></div></div></div>';
+        partner + (t.currentLocation && status !== 'DELIVERED' ? '<p class="note" style="margin-top:16px">Now at <b>' + esc(t.currentLocation) + '</b></p>' : '') +
+        '<h2 style="font-size:18px;margin:28px 0 16px">Shipment journey</h2><div class="tl">' + steps + '</div></div>' +
+      '<div style="display:grid;gap:24px"><div id="private" style="display:grid;gap:24px">' + lockedPanel(t) + '</div><div class="panel help"><h2 style="font-size:18px">Need help?</h2><a href="#" id="complain">Raise a complaint about this shipment <span>→</span></a><div id="detail"></div><a href="tel:+919370321219">Call customer care <span style="color:var(--primary-strong)">93703 21219</span></a><a href="mailto:info@occpllogistics.com">Email us <span>info@occpllogistics.com</span></a></div></div></div>';
+    if ($('#verify')) $('#verify').addEventListener('submit', function (e) { e.preventDefault(); verify(t); });
     $('#complain').addEventListener('click', function (e) { e.preventDefault(); if (!$('#detail form')) complaintForm(); });
   }
   function complaintForm() {
