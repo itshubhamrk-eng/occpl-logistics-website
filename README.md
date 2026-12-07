@@ -32,12 +32,18 @@ same fields as the old website, **including the consignee's address, phone and p
 browser's built-in barcode reader; browsers without one (e.g. iPhone Safari) load a ZXing-based reader from
 cdn.jsdelivr.net the first time Scan is used. The camera needs HTTPS (or localhost).
 
-**Join with us** (`/join/`): a 5-step franchise partner application:
-1. Office PIN code and address.
-2. Applicant details. No documents are asked for: KYC comes later, for shortlisted applicants.
-3. Franchise type: Super, Booking or Delivery.
-4. Serviceable PIN codes, with services for each.
-5. Review and consent. No SMS code is asked for.
+**Join with us** (`/join/`): a 7-step franchise partner application, per the revised onboarding requirement:
+1. Primary office PIN code, which fills in zone, state, district, taluka and area, plus the full address.
+2. Applicant and business details, including annual income.
+3. Franchise type: Super Franchise, Franchise (under a Super Franchise), Booking, Delivery, or Booking Counter.
+4. Office (and its area), vehicles (and their 2-, 3- and 4-wheeler counts), and staff.
+5. Serviceable PIN codes. Each has Premium / Document, Parcel and Reverse pickup. Premium asks for a 1st and 2nd delivery
+   cut-off time.
+6. Why OCCPL.
+7. Review, with Edit on each section, then consent.
+
+No documents and no SMS code are asked for: Aadhaar and other KYC come later, for shortlisted applicants. The form shows
++91 93711 21219 and info@occpllogistics.com at the top and bottom.
 
 | Action | Endpoint |
 |---|---|
