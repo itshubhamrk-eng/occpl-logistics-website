@@ -37,8 +37,8 @@ cdn.jsdelivr.net the first time Scan is used. The camera needs HTTPS (or localho
 2. Applicant and business details, including annual income.
 3. Franchise type: Super Franchise, Franchise (under a Super Franchise), Booking, Delivery, or Booking Counter.
 4. Office (and its area), vehicles (and their 2-, 3- and 4-wheeler counts), and staff.
-5. Serviceable PIN codes. Each has Premium / Document, Parcel and Reverse pickup. Premium asks for a 1st and 2nd delivery
-   cut-off time.
+5. Serviceable PIN codes. Each has Premium / Document, Parcel and Reverse pickup. Premium asks for a 1st delivery cut-off
+   time; a 2nd is optional.
 6. Why OCCPL.
 7. Review, with Edit on each section, then consent.
 

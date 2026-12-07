@@ -502,14 +502,14 @@
     toggles();
     f.reason.addEventListener('input', function () { $('#join-reason-count').textContent = f.reason.value.length + ' / 2000'; });
 
-    // Serviceable PIN code rows: services each; Premium / Document asks for two cut-off times
+    // Serviceable PIN code rows: services each; Premium / Document asks for a cut-off time (a second one is optional)
     var pinRow = function () {
       var row = document.createElement('div'), n = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
       row.className = 'join-pin';
       row.innerHTML = '<div class="join-pin-top"><label>PIN code<input class="input" data-pin inputmode="numeric" maxlength="6" placeholder="6 digits" autocomplete="off"></label>' +
         '<button type="button" class="rm" aria-label="Remove this PIN code">Remove</button></div><small class="pin-place" data-pin-geo aria-live="polite"></small>' +
         '<fieldset class="join-svcs" aria-label="Services at this PIN code">' + SERVICES.map(function (s) { return '<label><input type="checkbox" value="' + s[0] + '" name="svc-' + n + '"> ' + esc(s[1]) + '</label>'; }).join('') + '</fieldset>' +
-        '<div class="two join-cut" hidden><label>First delivery cut-off *<input class="input" type="time" data-cut="1"></label><label>Second delivery cut-off *<input class="input" type="time" data-cut="2"></label></div>';
+        '<div class="two join-cut" hidden><label>First delivery cut-off *<input class="input" type="time" data-cut="1"></label><label>Second delivery cut-off (optional)<input class="input" type="time" data-cut="2"></label></div>';
       var input = row.querySelector('[data-pin]'), geo = row.querySelector('[data-pin-geo]');
       input.addEventListener('input', function () {
         input.value = input.value.replace(/\D/g, '').slice(0, 6);
@@ -572,8 +572,7 @@
           if (!p.services.length) return bad(p.row.querySelector('.join-svcs input'), 'Tick at least one service for PIN code ' + p.pincode + '.');
           if (p.services.indexOf('DOCUMENT') >= 0) {
             if (!p.firstCutoff) return bad(p.row.querySelector('[data-cut="1"]'), 'Enter the first Premium delivery cut-off for PIN code ' + p.pincode + '.');
-            if (!p.secondCutoff) return bad(p.row.querySelector('[data-cut="2"]'), 'Enter the second Premium delivery cut-off for PIN code ' + p.pincode + '.');
-            if (p.secondCutoff <= p.firstCutoff) return bad(p.row.querySelector('[data-cut="2"]'), 'For PIN code ' + p.pincode + ', the second cut-off must be later than the first.');
+            if (p.secondCutoff && p.secondCutoff <= p.firstCutoff) return bad(p.row.querySelector('[data-cut="2"]'), 'For PIN code ' + p.pincode + ', the second cut-off must be later than the first.');
           }
           seen[p.pincode] = true;
         }
@@ -596,7 +595,7 @@
         sec('Franchise type', 3, kv([['Type', TYPES[radio('franchiseType')]]])) +
         sec('Office, vehicles &amp; staff', 4, kv([['Office', radio('hasOffice') === 'true' ? 'Yes · ' + int(f.officeAreaSqft) + ' sq ft' : 'No'], ['Vehicles', veh], ['Staff', String(int(f.staffCount))]])) +
         sec('Serviceable PIN codes (' + pins().length + ')', 5, kv(pins().map(function (p) {
-          var cut = p.services.indexOf('DOCUMENT') >= 0 ? ' · cut-offs ' + time12(p.firstCutoff) + ' and ' + time12(p.secondCutoff) : '';
+          var cut = p.services.indexOf('DOCUMENT') >= 0 ? (p.secondCutoff ? ' · cut-offs ' + time12(p.firstCutoff) + ' and ' + time12(p.secondCutoff) : ' · cut-off ' + time12(p.firstCutoff)) : '';
           var g = jplaces[p.pincode];
           return [p.pincode, p.services.map(function (s) { return SHORT[s]; }).join(', ') + cut + (g && g.matched ? ' (' + [g.area, g.district].filter(Boolean).join(', ') + ')' : '')];
         }))) +
