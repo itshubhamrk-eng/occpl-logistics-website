@@ -234,7 +234,12 @@
       out.innerHTML = devNote('Shipment details');
     });
   }
+  // Our shipments show the shipment number. For a partner courier's, shipmentNumber is only the booking reference, so show its tracking number.
+  function shownNumber(t) {
+    return t.carrier ? { label: 'Tracking No', value: t.trackingNumber || t.shipmentNumber } : { label: 'Shipment No', value: t.shipmentNumber || t.trackingNumber };
+  }
   function render(t) {
+    var shown = shownNumber(t);
     var back = backLink();
     var status = t.status, idx = -1;
     STEPS.forEach(function (s, i) { if (s[0] === status) idx = i; });
@@ -250,7 +255,7 @@
     var partner = t.carrier ? '<p class="note" style="margin-top:16px">Delivered by our partner <b>' + esc(t.carrier) + '</b>' + (t.latestStatus ? ': ' + esc(t.latestStatus) + (t.latestLocation ? ' · ' + esc(t.latestLocation) : '') : '') + '</p>' : '';
     app.innerHTML = back +
       '<div class="tgrid"><div class="panel">' +
-        '<div class="st-top"><div class="awb"><small>Shipment No</small><div>' + esc(t.shipmentNumber || t.trackingNumber) + '</div></div>' +
+        '<div class="st-top"><div class="awb"><small>' + shown.label + '</small><div>' + esc(shown.value) + '</div>' + (t.carrier && t.shipmentNumber && t.shipmentNumber !== shown.value ? '<small>Reference ' + esc(t.shipmentNumber) + '</small>' : '') + '</div>' +
         '<span class="pill ' + (BADGE[status] || 'p-info') + '">● ' + esc(LABEL[status] || status) + '</span></div>' +
         '<div class="route"><div><small>From</small><b>' + esc(t.fromCity || '—') + '</b></div><div class="prog" aria-hidden="true"><span style="width:' + pct + '%"></span></div><div style="text-align:right"><small>To</small><b>' + esc(t.toCity || '—') + '</b></div></div>' +
         '<div class="meta"><div><small>Booked on</small><b>' + fmtDate(t.bookingDate) + '</b></div><div><small>Expected delivery</small><b style="color:var(--success)">' + (status === 'DELIVERED' ? 'Delivered' : fmtDate(t.expectedDeliveryDate)) + '</b></div><div><small>Current status</small><b>' + esc(LABEL[status] || status) + '</b></div></div>' +
@@ -293,7 +298,7 @@
     return api('/track/' + encodeURIComponent(n)).then(function (r) {
       if (r.ok) {
         var t = r.body.data || r.body;
-        return { found: true, shipmentNo: t.shipmentNumber, status: LABEL[t.status] || t.status, badge: BADGE[t.status] || 'p-info', from: t.fromCity, to: t.toCity,
+        return { found: true, number: shownNumber(t), status: LABEL[t.status] || t.status, badge: BADGE[t.status] || 'p-info', from: t.fromCity, to: t.toCity,
           booked: fmtDate(t.bookingDate), expected: t.status === 'DELIVERED' ? 'Delivered' : fmtDate(t.expectedDeliveryDate) };
       }
       if (r.status !== 404) return { error: userMsg(r) || (r.status === 429 ? 'Too many searches. Please wait a minute and try again.' : DEV_MSG) };
@@ -317,7 +322,7 @@
       var n = list[i], li = $('#mt-' + i), head = '<div class="mt-awb"><small>AWB number</small><b>' + esc(n) + '</b></div>';
       if (x.found) {
         found++;
-        if (x.shipmentNo) head = '<div class="mt-awb"><small>Shipment No</small><b>' + esc(x.shipmentNo) + '</b></div>';
+        if (x.number && x.number.value) head = '<div class="mt-awb"><small>' + x.number.label + '</small><b>' + esc(x.number.value) + '</b></div>';
         li.innerHTML = '<a class="mt-link" href="/track/?awb=' + encodeURIComponent(n) + '&list=' + encodeURIComponent(key) + '">' + head +
           '<span class="pill ' + x.badge + '" style="white-space:normal;overflow-wrap:anywhere">● ' + esc(x.status) + '</span>' +
           '<div class="mt-route">' + (x.from ? '<small>From → To</small><span>' + esc(x.from) + ' → ' + esc(x.to || '—') + '</span>' : '<small>To</small><span>' + esc(x.to || '—') + '</span>') + '</div>' +
