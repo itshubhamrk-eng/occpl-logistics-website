@@ -5,7 +5,9 @@
 set -euo pipefail
 BASE=${BASE:-$HOME/occpl-website-auto}
 REPO=${REPO:-https://github.com/occplsoftech/occpl-logistics-website.git}
-PUBLIC_URL=${PUBLIC_URL:-https://pro.occpllogistics.com}
+# SITE_URL: the address pages name as canonical. PUBLIC_URL: where the live site is checked (redirects are followed).
+SITE_URL=${SITE_URL:-https://www.occpllogistics.com}
+PUBLIC_URL=${PUBLIC_URL:-$SITE_URL}
 IMG=occpl-website
 CAND=occpl-website-candidate
 export PATH=/usr/local/bin:/usr/bin:/bin
@@ -26,7 +28,7 @@ fail() { log "FAILED $sha: $*"; echo "$sha" > failed; exit 1; }
 log "deploying $sha"
 git clone -q --depth 1 --branch main "$REPO" "$work" || { log "clone failed, will retry"; exit 1; }
 [ "$(git -C "$work" rev-parse HEAD)" = "$sha" ] || { log "main moved, will retry"; exit 0; }
-timeout 300 docker build -q --memory 512m --build-arg SITE_URL="$PUBLIC_URL" -t "$IMG:$sha" "$work" >/dev/null 2>build.log || fail "build (see build.log)"
+timeout 300 docker build -q --memory 512m --build-arg SITE_URL="$SITE_URL" -t "$IMG:$sha" "$work" >/dev/null 2>build.log || fail "build (see build.log)"
 
 # Candidate: no public ports and no network alias, so no visitor reaches it.
 docker rm -f "$CAND" >/dev/null 2>&1 || true
@@ -45,7 +47,7 @@ healthy() {
   local i p
   for i in $(seq 1 12); do
     sleep 5
-    for p in / /services/ /track/; do curl -fsS -m 10 -o /dev/null "$PUBLIC_URL$p" 2>/dev/null || continue 2; done
+    for p in / /services/ /track/; do curl -fsSL -m 10 -o /dev/null "$PUBLIC_URL$p" 2>/dev/null || continue 2; done
     return 0
   done
   return 1

@@ -1,6 +1,6 @@
 # OCCPL Logistics website
 
-The public website of **OCCPL Logistics Pvt. Ltd.** (pro.occpllogistics.com), redesigned in the same look as the
+The public website of **OCCPL Logistics Pvt. Ltd.** (www.occpllogistics.com and occpllogistics.com; pro.occpllogistics.com redirects there), redesigned in the same look as the
 OCCPL staff app (crimson gradient, indigo accent, Outfit font), with **live tracking** from the OCCPL courier platform.
 
 ## Pages
@@ -65,16 +65,18 @@ No dependencies. Edit pages in `src/pages/` (the first line is the page's title 
 
 ## Deploy
 ```bash
-docker build -t occpl-website --build-arg SITE_URL=https://pro.occpllogistics.com .
+docker build -t occpl-website --build-arg SITE_URL=https://www.occpllogistics.com .
 docker run -p 80:80 -e COURIER_API=https://<courier backend> -e COURIER_API_HOST=<courier backend host> occpl-website
 ```
 Old WordPress addresses (`/about-us/`, `/contact-us/`, `/track-your-order/`, `/branch-locator/`, …) redirect to the
 new pages.
 
-### Dev server (pro.occpllogistics.com)
+### Server (occpllogistics.com, www.occpllogistics.com)
 `deploy/docker-compose.yml` runs this site as its own Compose project (`occpl-website`) beside the courier platform and
-publishes no ports. `deploy/pro-occpllogistics.caddy` is the platform Caddy's site block; add it only once the DNS A
-record points at the server, and run `caddy validate` before reloading.
+publishes no ports. `deploy/occpllogistics.caddy` is the platform Caddy's site blocks: occpllogistics.com and
+www.occpllogistics.com both serve the site (pages name www as canonical), and pro.occpllogistics.com redirects to www.
+Add it only once the DNS points at the server, and run `caddy validate` before reloading. The domain's MX and TXT
+records are Google Workspace email: leave them alone when changing DNS.
 
 **Auto deploy:** cron on the server runs `deploy/auto-deploy.sh` every 2 minutes. When main changes it builds the image,
 smoke-tests a candidate, switches, checks the public site and rolls back on failure. No keys or GitHub secrets.

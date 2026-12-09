@@ -1,0 +1,12 @@
+# OCCPL Logistics website (Compose project occpl-website), on the platform Caddy.
+# occpllogistics.com and www.occpllogistics.com both serve the site; pages name www as their canonical address.
+# Add only once both names' DNS points at this server, then run `caddy validate` before reloading.
+occpllogistics.com, www.occpllogistics.com {
+	encode zstd gzip
+	reverse_proxy occpl-website:80
+}
+
+# The old preview address: kept so its links and bookmarks still work.
+pro.occpllogistics.com {
+	redir https://www.occpllogistics.com{uri} permanent
+}

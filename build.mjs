@@ -1,9 +1,9 @@
 // Builds the static site: src/layout.html + src/pages/*.html -> dist/ (clean URLs), copies assets, writes sitemap and robots.
-// No dependencies. Run: node build.mjs   (SITE_URL=https://pro.occpllogistics.com by default)
+// No dependencies. Run: node build.mjs   (SITE_URL=https://www.occpllogistics.com by default)
 import { readFileSync, writeFileSync, mkdirSync, readdirSync, cpSync, rmSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 
-const SITE_URL = (process.env.SITE_URL || 'https://pro.occpllogistics.com').replace(/\/$/, '');
+const SITE_URL = (process.env.SITE_URL || 'https://www.occpllogistics.com').replace(/\/$/, '');
 const OUT = 'dist';
 const NAV = [['/', 'Home'], ['/about/', 'About'], ['/services/', 'Services'], ['/customer-tools/', 'Customer Tools'],
   ['/branches/', 'Branches'], ['/careers/', 'Careers'], ['/contact/', 'Contact']];

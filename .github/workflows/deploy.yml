@@ -1,6 +1,6 @@
 name: Deploy
 
-# Deploys pro.occpllogistics.com as soon as something is merged to main.
+# Deploys www.occpllogistics.com (also occpllogistics.com) as soon as something is merged to main.
 # The server's restricted key runs only deploy/hook-deploy.sh. Without the WEBSITE_DEPLOY_KEY secret this job
 # does nothing and the server's 2-minute cron check deploys instead (it also stays on as a backup).
 on:
@@ -20,7 +20,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - name: Deploy to pro.occpllogistics.com
+      - name: Deploy to www.occpllogistics.com
         env:
           KEY: ${{ secrets.WEBSITE_DEPLOY_KEY }}
         run: |
@@ -36,7 +36,7 @@ jobs:
       - name: Check the public site
         run: |
           for p in / /services/ /track/ /customer-tools/; do
-            curl -fsS -m 20 -o /dev/null -w "%{http_code} $p\n" "https://pro.occpllogistics.com$p"
+            curl -fsSL -m 20 -o /dev/null -w "%{http_code} %{url_effective}\n" "https://www.occpllogistics.com$p"
           done
       - name: Remove the key
         if: always()
