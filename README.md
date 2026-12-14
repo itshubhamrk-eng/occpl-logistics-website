@@ -14,7 +14,7 @@ The Track page calls the courier platform's **public** endpoints (no login, no k
 | Action | Endpoint |
 |---|---|
 | Track | `GET /api/v1/track/{number}` (AWB or shipment number) |
-| Sender, receiver, proof of delivery and all proof photos, shown at once with no check (as the old website did) | `GET /api/v1/track/{number}/details` |
+| Sender, receiver (name and address; phone numbers are not shown), proof of delivery and all proof photos, shown at once with no check | `GET /api/v1/track/{number}/details` |
 | Raise a complaint | `POST /api/v1/track/{number}/tickets` `{ phoneLast4, subject, message }` (opens a ticket in the staff app) |
 
 The browser calls `/api/v1/track/...` on the website's own domain; nginx forwards only that path to the backend
@@ -26,7 +26,7 @@ The browser calls `/api/v1/track/...` on the website's own domain; nginx forward
 
 **Old shipments:** when the courier platform answers 404, the page asks the old website's system through
 `/api/old-track/{awb}` (nginx forwards it to `occplserver.azurewebsites.net/track-status`, 20 a minute per visitor) and shows the
-same fields as the old website, **including the consignee's address, phone and proof photo, without verification**.
+same fields as the old website, **including the consignee's address and proof photo (not the phone), without verification**.
 
 **Scan to track** opens the phone or laptop camera and reads the barcode / QR on the receipt or label. It uses the
 browser's built-in barcode reader; browsers without one (e.g. iPhone Safari) load a ZXing-based reader from
