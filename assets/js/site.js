@@ -171,7 +171,7 @@
     var o = d.internal_status, s = d.shipway_status, photo = '', carrier = '<p class="hint">No shipment data available.</p>';
     function rows(list) { return '<div class="kv">' + list.map(function (x) { return '<div><small>' + x[0] + '</small><span>' + (x[1] ? esc(x[1]) : 'N/A') + '</span></div>'; }).join('') + '</div>'; }
     var order = o ? rows([['Awb No', o.awb_no], ['Consignor', o.consignor], ['Consignee', o.consignee], ['Consignee Address', o.consignee_address],
-      ['Consignee City', o.consignee_city], ['Forwarding Associate', o.forwarding_associate],
+      ['Consignee City', o.consignee_city], ['Consignee Contact', o.consignee_contact], ['Forwarding Associate', o.forwarding_associate],
       ['Forwarding No', o.forwarding_no], ['Action', o.action], ['Booking Date', o.booking_date], ['Status Date', o.status_date],
       ['Proof', o.proof], ['Remarks', o.remarks]]) : '<p class="hint">No data available.</p>';
     if (o && /^[A-Za-z0-9+/=\s]+$/.test(o.photo_base64 || '')) photo = '<h3 style="font-size:16px;margin-top:16px">Proof of delivery</h3><img src="data:image/jpeg;base64,' + o.photo_base64.replace(/\s+/g, '') + '" alt="Proof of delivery" style="margin-top:10px;border-radius:12px">';
@@ -204,12 +204,17 @@
       (proofs ? '<h3 style="font-size:16px;margin-top:16px">Proof photos</h3><div class="pod">' + proofs + '</div>' : '') +
       (!main && !proofs ? '<p class="hint">No delivery photo was uploaded for this shipment.</p>' : '') + '</div>';
   }
-  // Sender and receiver (name and address), shown to anyone with the number. Their phone numbers are never shown.
+  // Sender and receiver, shown to anyone with the number: names and addresses, plus the receiver's pincode and phone.
+  // The sender's phone is never shown.
   function partiesPanel(w) {
-    function who(name, addr) { return name || addr ? '<span>' + esc(name || '—') + (addr ? '<br>' + esc(addr) : '') + '</span>' : '<span>—</span>'; }
+    function phone(n) { var d = String(n || '').replace(/[^\d+]/g, ''); return d ? '<br><a href="tel:' + esc(d) + '">' + esc(n) + '</a>' : ''; }
+    function who(name, addr, pin, tel) {
+      return name || addr || pin || tel ? '<span>' + esc(name || '—') + (addr ? '<br>' + esc(addr) : '') +
+        (pin ? '<br>Pincode ' + esc(pin) : '') + phone(tel) + '</span>' : '<span>—</span>';
+    }
     return '<div class="panel"><h2 style="font-size:18px">Shipment details</h2><div class="kv" style="margin-top:12px">' +
       '<div><small>From (sender)</small>' + who(w.senderName, w.senderAddress) + '</div>' +
-      '<div><small>To (receiver)</small>' + who(w.receiverName, w.receiverAddress) + '</div></div></div>';
+      '<div><small>To (receiver)</small>' + who(w.receiverName, w.receiverAddress, w.receiverPincode, w.receiverContact) + '</div></div></div>';
   }
   // Sender, receiver and delivery photos load right after the status; partner couriers' bookings have none.
   function loadDetails(t) {
