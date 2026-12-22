@@ -204,13 +204,17 @@
       (proofs ? '<h3 style="font-size:16px;margin-top:16px">Proof photos</h3><div class="pod">' + proofs + '</div>' : '') +
       (!main && !proofs ? '<p class="hint">No delivery photo was uploaded for this shipment.</p>' : '') + '</div>';
   }
-  // Sender and receiver (name, address, phone), shown to anyone with the number, as the old website did.
+  // Sender and receiver, shown to anyone with the number: names and addresses, plus the receiver's pincode and phone.
+  // The sender's phone is never shown.
   function partiesPanel(w) {
     function phone(n) { var d = String(n || '').replace(/[^\d+]/g, ''); return d ? '<br><a href="tel:' + esc(d) + '">' + esc(n) + '</a>' : ''; }
-    function who(name, addr, tel) { return name || addr || tel ? '<span>' + esc(name || '—') + (addr ? '<br>' + esc(addr) : '') + phone(tel) + '</span>' : '<span>—</span>'; }
+    function who(name, addr, pin, tel) {
+      return name || addr || pin || tel ? '<span>' + esc(name || '—') + (addr ? '<br>' + esc(addr) : '') +
+        (pin ? '<br>Pincode ' + esc(pin) : '') + phone(tel) + '</span>' : '<span>—</span>';
+    }
     return '<div class="panel"><h2 style="font-size:18px">Shipment details</h2><div class="kv" style="margin-top:12px">' +
-      '<div><small>From (sender)</small>' + who(w.senderName, w.senderAddress, w.senderContact) + '</div>' +
-      '<div><small>To (receiver)</small>' + who(w.receiverName, w.receiverAddress, w.receiverContact) + '</div></div></div>';
+      '<div><small>From (sender)</small>' + who(w.senderName, w.senderAddress) + '</div>' +
+      '<div><small>To (receiver)</small>' + who(w.receiverName, w.receiverAddress, w.receiverPincode, w.receiverContact) + '</div></div></div>';
   }
   // Sender, receiver and delivery photos load right after the status; partner couriers' bookings have none.
   function loadDetails(t) {

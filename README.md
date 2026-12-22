@@ -14,7 +14,7 @@ The Track page calls the courier platform's **public** endpoints (no login, no k
 | Action | Endpoint |
 |---|---|
 | Track | `GET /api/v1/track/{number}` (AWB or shipment number) |
-| Sender, receiver, proof of delivery and all proof photos, shown at once with no check (as the old website did) | `GET /api/v1/track/{number}/details` |
+| Sender and receiver (names and addresses, the receiver's pincode and phone; never the sender's phone), proof of delivery and all proof photos, shown at once with no check | `GET /api/v1/track/{number}/details` |
 | Raise a complaint | `POST /api/v1/track/{number}/tickets` `{ phoneLast4, subject, message }` (opens a ticket in the staff app) |
 
 The browser calls `/api/v1/track/...` on the website's own domain; nginx forwards only that path to the backend
