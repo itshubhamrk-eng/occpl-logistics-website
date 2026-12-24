@@ -234,27 +234,26 @@
   function shownNumber(t) {
     return t.carrier ? { label: 'Tracking No', value: t.trackingNumber || t.shipmentNumber } : { label: 'Shipment No', value: t.shipmentNumber || t.trackingNumber };
   }
-  // An OCCPL shipment handed to an outside courier: that courier's status, place and scans, as it last reported them.
+  // An OCCPL shipment handed to an outside courier: that courier's status, place and scans, as it last reported them. The courier is not named.
   function courierPanel(p) {
     if (!p) return '';
     function when(v) { return fmtTime(v) || v || ''; }
-    var name = p.courier || 'our courier partner', facts = [['Courier', p.courier], ['Courier tracking No', p.awb], ['Status', p.status || 'Waiting for the first update'],
+    var facts = [['Courier tracking No', p.awb], ['Status', p.status || 'Waiting for the first update'],
       ['Last update', when(p.statusAt)], [p.withCourier ? 'Current location' : 'Last location', p.location], ['Expected by the courier', p.expectedOn && fmtDate(p.expectedOn)]];
     var scans = (p.scans || []).map(function (e, i) {
       return '<div><span class="dot ' + (i ? '' : 'now') + '">' + (i ? '✓' : '●') + '</span><span><b>' + esc(e.status || 'Scanned') + '</b>' + (e.location ? '<br><span>' + esc(e.location) + '</span>' : '') + '</span><time>' + esc(when(e.at)) + '</time></div>';
     }).join('');
     return '<div id="courier"><h2 style="font-size:18px;margin:28px 0 0">Courier details</h2><div class="kv">' +
       facts.filter(function (f) { return f[1]; }).map(function (f) { return '<div><small>' + f[0] + '</small><span>' + esc(f[1]) + '</span></div>'; }).join('') + '</div>' +
-      (/^https?:\/\//i.test(p.trackingUrl || '') ? '<p style="margin:14px 0 0"><a class="btn btn--soft" href="' + esc(p.trackingUrl) + '" target="_blank" rel="noopener noreferrer">Track on the courier\'s website</a></p>' : '') +
-      (scans ? '<h3 style="font-size:16px;margin:22px 0 14px">Journey with ' + esc(name) + '</h3><div class="tl">' + scans + '</div>' :
-        '<p class="hint">' + esc(name) + ' has not sent any scans yet. Please check again later.</p>') + '</div>';
+      (scans ? '<h3 style="font-size:16px;margin:22px 0 14px">Courier journey</h3><div class="tl">' + scans + '</div>' :
+        '<p class="hint">Our courier partner has not sent any scans yet. Please check again later.</p>') + '</div>';
   }
   // Where it is now: the courier's last place, "handed to" until the courier scans it, else our branch.
   function nowAt(t) {
     var p = t.partner, place = t.currentLocation;
     if (t.status === 'DELIVERED') return '';
     var text = p && p.withCourier
-      ? (p.location ? 'Now at <b>' + esc(p.location) + '</b> with ' + esc(p.courier || 'our courier partner') : 'Handed to <b>' + esc(p.courier || 'our courier partner') + '</b>' + (place ? ' from ' + esc(place) : ''))
+      ? (p.location ? 'Now at <b>' + esc(p.location) + '</b>' : 'Handed to <b>our courier partner</b>' + (place ? ' from ' + esc(place) : ''))
       : place ? 'Now at <b>' + esc(place) + '</b>' : '';
     return text ? '<p class="note" style="margin-top:16px">' + text + '</p>' : '';
   }
