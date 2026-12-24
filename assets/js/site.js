@@ -465,7 +465,10 @@
     var PIN = /^[1-9][0-9]{5}$/;
     var SERVICES = [['DOCUMENT', 'Premium / Document delivery & pickup'], ['PARCEL', 'Non-document / Parcel delivery & pickup'], ['REVERSE_PICKUP', 'Reverse pickup']];
     var SHORT = { DOCUMENT: 'Premium / Document', PARCEL: 'Parcel', REVERSE_PICKUP: 'Reverse pickup' };
-    var TYPES = { SUPER: 'Super Franchise', FRANCHISE: 'Franchise (under a Super Franchise)', BOOKING: 'Booking Franchise', DELIVERY: 'Delivery Franchise', BOOKING_COUNTER: 'Booking Counter' };
+    var TYPES = { SUPER: 'Super Franchise', BOOKING: 'Booking Franchise', DELIVERY: 'Delivery Franchise' };
+    var AREAS = { AIRPORT: 'Airport area', METRO: 'Metro city', INDUSTRIAL: 'Industrial belt' };
+    // The server accepts only Google Maps links, because staff open them
+    var MAPS = /^https:\/\/(maps\.app\.goo\.gl\/|goo\.gl\/maps\/|maps\.google\.(com|co\.in)\/|(www\.)?google\.(com|co\.in)\/maps[\/?])[^\s"'<>]*$/;
     var jerr = function (m) { $('#join-err').innerHTML = m ? '<div class="err" role="alert">' + esc(m) + '</div>' : ''; };
     var mobileOf = function (v) { var d = String(v || '').replace(/\D/g, ''); if (d.length === 12 && d.indexOf('91') === 0) d = d.slice(2); else if (d.length === 11 && d[0] === '0') d = d.slice(1); return /^[6-9][0-9]{9}$/.test(d) ? d : null; };
     var radio = function (name) { var r = jf.querySelector('[name=' + name + ']:checked'); return r ? r.value : ''; };
@@ -503,14 +506,25 @@
     toggles();
     f.reason.addEventListener('input', function () { $('#join-reason-count').textContent = f.reason.value.length + ' / 2000'; });
 
-    // Serviceable PIN code rows: services each; Premium / Document asks for two cut-off times
+    // The office on the map: filled from the phone or computer's own location, only when asked
+    $('#join-locate').addEventListener('click', function () {
+      var msg = $('#join-locate-msg'), fail = function () { msg.textContent = 'Could not get your location. Paste a Google Maps link instead, or leave it empty.'; };
+      if (!navigator.geolocation) return fail();
+      msg.textContent = 'Finding your location…';
+      navigator.geolocation.getCurrentPosition(function (p) {
+        f.mapLink.value = 'https://www.google.com/maps?q=' + p.coords.latitude.toFixed(6) + ',' + p.coords.longitude.toFixed(6);
+        msg.textContent = 'Location added.';
+      }, fail, { enableHighAccuracy: true, timeout: 15000 });
+    });
+
+    // Serviceable PIN code rows: services each, and the day's two cut-off times
     var pinRow = function () {
       var row = document.createElement('div'), n = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
       row.className = 'join-pin';
       row.innerHTML = '<div class="join-pin-top"><label>PIN code<input class="input" data-pin inputmode="numeric" maxlength="6" placeholder="6 digits" autocomplete="off"></label>' +
         '<button type="button" class="rm" aria-label="Remove this PIN code">Remove</button></div><small class="pin-place" data-pin-geo aria-live="polite"></small>' +
         '<fieldset class="join-svcs" aria-label="Services at this PIN code">' + SERVICES.map(function (s) { return '<label><input type="checkbox" value="' + s[0] + '" name="svc-' + n + '"> ' + esc(s[1]) + '</label>'; }).join('') + '</fieldset>' +
-        '<div class="two join-cut" hidden><label>First delivery cut-off *<input class="input" type="time" data-cut="1"></label><label>Second delivery cut-off *<input class="input" type="time" data-cut="2"></label></div>';
+        '<div class="two join-cut"><label>First cut-off *<input class="input" type="time" data-cut="1"></label><label>Second cut-off *<input class="input" type="time" data-cut="2"></label></div>';
       var input = row.querySelector('[data-pin]'), geo = row.querySelector('[data-pin-geo]');
       input.addEventListener('input', function () {
         input.value = input.value.replace(/\D/g, '').slice(0, 6);
@@ -519,16 +533,15 @@
           geo.textContent = p === undefined ? '' : p === 'loading' ? 'Finding area…' : !p ? '' : p.matched ? geoText(p) : 'PIN code not found. Check it, or continue if it is correct.';
         });
       });
-      row.querySelector('input[value=DOCUMENT]').addEventListener('change', function () { row.querySelector('.join-cut').hidden = !this.checked; });
       row.querySelector('.rm').addEventListener('click', function () { row.remove(); if (!$('#join-pins').children.length) pinRow(); });
       $('#join-pins').appendChild(row);
       return input;
     };
     var pins = function () {
       return $$('.join-pin', jf).map(function (row) {
-        var svc = $$('.join-svcs input:checked', row).map(function (c) { return c.value; }), doc = svc.indexOf('DOCUMENT') >= 0;
-        return { pincode: row.querySelector('[data-pin]').value.trim(), services: svc, firstCutoff: doc ? row.querySelector('[data-cut="1"]').value : '',
-          secondCutoff: doc ? row.querySelector('[data-cut="2"]').value : '', row: row };
+        var svc = $$('.join-svcs input:checked', row).map(function (c) { return c.value; });
+        return { pincode: row.querySelector('[data-pin]').value.trim(), services: svc, firstCutoff: row.querySelector('[data-cut="1"]').value,
+          secondCutoff: row.querySelector('[data-cut="2"]').value, row: row };
       });
     };
     $('#join-add-pin').addEventListener('click', function () { if (pins().length >= 50) return jerr('You can add up to 50 PIN codes.'); pinRow().focus(); });
@@ -539,6 +552,10 @@
       if (s === 1) {
         if (!PIN.test(f.officePincode.value)) return bad(f.officePincode, 'Enter your office’s 6-digit PIN code.');
         if (f.officeAddress.value.trim().length < 10) return bad(f.officeAddress, 'Enter the full office address: building / shop number, street, locality and landmark.');
+        if (f.mapLink.value.trim() && !MAPS.test(f.mapLink.value.trim())) return bad(f.mapLink, 'Paste a Google Maps link, or leave the map location empty.');
+        if (!f.areaType.value) return bad(f.areaType, 'Select the area type.');
+        if (!f.nearestAirport.value.trim()) return bad(f.nearestAirport, 'Enter the nearest airport or cargo hub.');
+        if (f.airportDistanceKm.value === '' || !(int(f.airportDistanceKm) >= 0 && int(f.airportDistanceKm) <= 2000)) return bad(f.airportDistanceKm, 'Enter the distance to the airport from 0 to 2000 km.');
       }
       if (s === 2) {
         if (f.ownerName.value.trim().length < 2) return bad(f.ownerName, 'Enter the applicant / owner name.');
@@ -562,6 +579,7 @@
           if (!((int(f.twoWheelers) || 0) + (int(f.threeWheelers) || 0) + (int(f.fourWheelers) || 0))) return bad(f.twoWheelers, 'Enter how many 2-, 3- or 4-wheelers you have.');
         }
         if (f.staffCount.value === '' || !(int(f.staffCount) >= 0 && int(f.staffCount) <= 99999)) return bad(f.staffCount, 'Enter the number of staff you have now (0 if none).');
+        if (f.shipmentsPerDay.value === '' || !(int(f.shipmentsPerDay) >= 0 && int(f.shipmentsPerDay) <= 1000000)) return bad(f.shipmentsPerDay, 'Enter the shipments you expect per day (0 if you do not know yet).');
       }
       if (s === 5) {
         var list = pins(), seen = {};
@@ -571,15 +589,16 @@
           if (!PIN.test(p.pincode)) return bad(input, 'Enter a 6-digit PIN code in row ' + (i + 1) + '.');
           if (seen[p.pincode]) return bad(input, 'PIN code ' + p.pincode + ' is added twice.');
           if (!p.services.length) return bad(p.row.querySelector('.join-svcs input'), 'Tick at least one service for PIN code ' + p.pincode + '.');
-          if (p.services.indexOf('DOCUMENT') >= 0) {
-            if (!p.firstCutoff) return bad(p.row.querySelector('[data-cut="1"]'), 'Enter the first Premium delivery cut-off for PIN code ' + p.pincode + '.');
-            if (!p.secondCutoff) return bad(p.row.querySelector('[data-cut="2"]'), 'Enter the second Premium delivery cut-off for PIN code ' + p.pincode + '.');
-            if (p.secondCutoff <= p.firstCutoff) return bad(p.row.querySelector('[data-cut="2"]'), 'For PIN code ' + p.pincode + ', the second cut-off must be later than the first.');
-          }
+          if (!p.firstCutoff) return bad(p.row.querySelector('[data-cut="1"]'), 'Enter the first cut-off for PIN code ' + p.pincode + '.');
+          if (!p.secondCutoff) return bad(p.row.querySelector('[data-cut="2"]'), 'Enter the second cut-off for PIN code ' + p.pincode + '.');
+          if (p.secondCutoff <= p.firstCutoff) return bad(p.row.querySelector('[data-cut="2"]'), 'For PIN code ' + p.pincode + ', the second cut-off must be later than the first.');
           seen[p.pincode] = true;
         }
       }
-      if (s === 6 && f.reason.value.trim().length < 10) return bad(f.reason, 'Tell us why you have chosen OCCPL Logistics and this franchise type.');
+      if (s === 6) {
+        if (f.reason.value.trim().length < 10) return bad(f.reason, 'Tell us why you have chosen OCCPL Logistics and this franchise type.');
+        if (!f.leadSource.value) return bad(f.leadSource, 'Tell us how you heard about us.');
+      }
       jerr('');
       return true;
     };
@@ -590,18 +609,20 @@
       var place = jplaces[f.officePincode.value], yes = function (v) { return v === 'true' ? 'Yes' : 'No'; };
       var veh = radio('hasVehicles') === 'true' ? 'Yes · 2-wheelers ' + (int(f.twoWheelers) || 0) + ', 3-wheelers ' + (int(f.threeWheelers) || 0) + ', 4-wheelers ' + (int(f.fourWheelers) || 0) : 'No';
       $('#join-review').innerHTML =
-        sec('Primary office location', 1, kv([['PIN code', f.officePincode.value], ['Area', place && place.matched ? geoText(place) : ''], ['Address', f.officeAddress.value.trim()]])) +
+        sec('Primary office location', 1, kv([['PIN code', f.officePincode.value], ['Area', place && place.matched ? geoText(place) : ''], ['Address', f.officeAddress.value.trim()], ['Map', f.mapLink.value.trim()],
+          ['Area type', AREAS[f.areaType.value]], ['Industry', f.industryServed.value.trim()], ['Nearest airport', f.nearestAirport.value.trim() + ' · ' + int(f.airportDistanceKm) + ' km']])) +
         sec('Applicant details', 2, kv([['Name', f.ownerName.value.trim()], ['Firm', f.firmName.value.trim()], ['Mobile', mobileOf(f.mobile.value)], ['WhatsApp', mobileOf(f.whatsapp.value) || ''], ['Email', f.email.value.trim()]])) +
         sec('Business details', 2, kv([['Udyam', f.udyamNumber.value.trim().toUpperCase()], ['GST', f.gstNumber.value.trim().toUpperCase()], ['Experience', f.businessExperience.value], ['Logistics', yes(f.logisticsExperience.value)],
           ['Monthly turnover', f.monthlyTurnover.value], ['Annual income', f.annualIncome.value]])) +
         sec('Franchise type', 3, kv([['Type', TYPES[radio('franchiseType')]]])) +
-        sec('Office, vehicles &amp; staff', 4, kv([['Office', radio('hasOffice') === 'true' ? 'Yes · ' + int(f.officeAreaSqft) + ' sq ft' : 'No'], ['Vehicles', veh], ['Staff', String(int(f.staffCount))]])) +
+        sec('Office, vehicles &amp; staff', 4, kv([['Office', radio('hasOffice') === 'true' ? 'Yes · ' + int(f.officeAreaSqft) + ' sq ft' : 'No'], ['Vehicles', veh], ['Staff', String(int(f.staffCount))], ['Shipments per day', String(int(f.shipmentsPerDay))],
+          ['Key shippers', f.keyShippers.value.trim()], ['Existing tie-ups', f.existingTieUps.value.trim()]])) +
         sec('Serviceable PIN codes (' + pins().length + ')', 5, kv(pins().map(function (p) {
-          var cut = p.services.indexOf('DOCUMENT') >= 0 ? ' · cut-offs ' + time12(p.firstCutoff) + ' and ' + time12(p.secondCutoff) : '';
+          var cut = ' · cut-offs ' + time12(p.firstCutoff) + ' and ' + time12(p.secondCutoff);
           var g = jplaces[p.pincode];
           return [p.pincode, p.services.map(function (s) { return SHORT[s]; }).join(', ') + cut + (g && g.matched ? ' (' + [g.area, g.district].filter(Boolean).join(', ') + ')' : '')];
         }))) +
-        sec('Why OCCPL', 6, '<p class="join-reason">' + esc(f.reason.value.trim()) + '</p>');
+        sec('Why OCCPL', 6, '<p class="join-reason">' + esc(f.reason.value.trim()) + '</p>' + kv([['Heard about us from', f.leadSource.value]]));
     };
     $('#join-review').addEventListener('click', function (e) { var b = e.target.closest('[data-edit]'); if (b) go(+b.getAttribute('data-edit')); });
 
@@ -647,6 +668,9 @@
         fourWheelers: vehicles ? int(f.fourWheelers) || 0 : null, staffCount: int(f.staffCount),
         pincodes: pins().map(function (p) { return { pincode: p.pincode, services: p.services, firstCutoff: p.firstCutoff || null, secondCutoff: p.secondCutoff || null }; }),
         reason: f.reason.value.trim(),
+        mapLink: opt(f.mapLink.value), areaType: f.areaType.value, industryServed: opt(f.industryServed.value),
+        nearestAirport: opt(f.nearestAirport.value), airportDistanceKm: int(f.airportDistanceKm), shipmentsPerDay: int(f.shipmentsPerDay),
+        keyShippers: opt(f.keyShippers.value), existingTieUps: opt(f.existingTieUps.value), leadSource: opt(f.leadSource.value),
         // Spam trap: a field people never see. Named hp_x7 so browser autofill (which fills "website") leaves it empty.
         consent: true, website: f.hp_x7.value
       };

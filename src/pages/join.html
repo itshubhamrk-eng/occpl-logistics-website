@@ -1,8 +1,8 @@
-<!--{"title":"Join with us: Franchise Partner Application | OCCPL Logistics","description":"Apply online to become an OCCPL Logistics franchise partner: Super Franchise, Franchise, Booking or Delivery Franchise, or Booking Counter. Get a reference number straight away.","nav":"/business-opportunities/"}-->
+<!--{"title":"Join with us: Franchise Partner Application | OCCPL Logistics","description":"Apply online to become an OCCPL Logistics franchise partner: Super, Booking or Delivery Franchise. Get a reference number straight away.","nav":"/business-opportunities/"}-->
 <section class="phead"><div class="wrap"><div class="eyebrow" style="color:#ffd6df">Join with us</div><h1 style="margin-top:10px">Grow your business with OCCPL</h1><p>Become a franchise partner, deliver with us, or ship with us as a business client.</p></div></section>
 <section class="s" style="padding-top:56px"><div class="wrap">
 <div class="g3 join-paths">
-<a class="card join-path on" href="#apply"><span class="pill p-green">Apply online</span><h2>Franchise partner</h2><p>Run an OCCPL Super Franchise, Franchise, Booking or Delivery Franchise, or a Booking Counter in your area.</p><span class="join-go">Start application →</span></a>
+<a class="card join-path on" href="#apply"><span class="pill p-green">Apply online</span><h2>Franchise partner</h2><p>Run an OCCPL Super Franchise, Booking Franchise or Delivery Franchise in your area.</p><span class="join-go">Start application →</span></a>
 <a class="card join-path" href="/business-opportunities/#delivery-partner"><span class="pill p-amber">Coming soon</span><h2>Delivery partner</h2><p>Deliver with us on your own schedule. Call or WhatsApp us for now.</p><span class="join-go">Details →</span></a>
 <a class="card join-path" href="/business-opportunities/#client"><span class="pill p-amber">Coming soon</span><h2>Business client</h2><p>Bulk shipping with your own booking platform and reports.</p><span class="join-go">Details →</span></a>
 </div>
@@ -21,6 +21,14 @@
 <div class="two"><label>Primary office PIN code *<input class="input" name="officePincode" inputmode="numeric" maxlength="6" placeholder="e.g. 411030" autocomplete="postal-code" required></label></div>
 <div class="join-geo" data-geo="office" aria-live="polite"></div>
 <label>Full office address *<textarea class="input" name="officeAddress" rows="3" maxlength="500" placeholder="Building / shop number, street, locality, landmark" autocomplete="street-address" required></textarea></label>
+<div class="join-map"><label>Office location on Google Maps<input class="input" name="mapLink" type="url" inputmode="url" maxlength="450" placeholder="Optional: paste a Google Maps link"></label>
+<button type="button" class="btn btn--soft" id="join-locate">Use my current location</button></div>
+<small class="pin-place" id="join-locate-msg" aria-live="polite">At the office now? Use your current location. Otherwise paste the link from Google Maps, or leave it empty.</small>
+<div class="two"><label>Area type *<select class="input" name="areaType" required><option value="">Select area type</option><option value="AIRPORT">Airport area</option><option value="METRO">Metro city</option><option value="INDUSTRIAL">Industrial belt</option></select></label>
+<label>Main industry in the area<input class="input" name="industryServed" maxlength="150" placeholder="Optional, e.g. auto parts, pharma, agri"></label></div>
+<div class="two"><label>Nearest airport or cargo hub *<input class="input" name="nearestAirport" maxlength="100" list="join-airports" placeholder="Choose or type" autocomplete="off" required></label>
+<label>Distance from your office (km) *<input class="input" name="airportDistanceKm" type="number" inputmode="numeric" min="0" max="2000" step="1" required></label></div>
+<datalist id="join-airports"><option>Mumbai (BOM)</option><option>Navi Mumbai (NMI)</option><option>Pune (PNQ)</option><option>Nagpur (NAG)</option><option>Nashik (ISK)</option><option>Chhatrapati Sambhajinagar (IXU)</option><option>Kolhapur (KLH)</option><option>Jalgaon (JLG)</option><option>Solapur (SSE)</option><option>Nanded (NDC)</option><option>Gondia</option><option>Ratnagiri</option><option>Sindhudurg</option><option>Delhi (DEL)</option><option>Chandigarh (IXC)</option><option>Jaipur (JAI)</option><option>Lucknow (LKO)</option><option>Srinagar (SXR)</option><option>Ahmedabad (AMD)</option><option>Surat (STV)</option><option>Goa (GOI)</option><option>Indore (IDR)</option><option>Bengaluru (BLR)</option><option>Chennai (MAA)</option><option>Hyderabad (HYD)</option><option>Kochi (COK)</option><option>Coimbatore (CJB)</option><option>Kolkata (CCU)</option><option>Guwahati (GAU)</option><option>Bhubaneswar (BBI)</option><option>Patna (PAT)</option><option>Ranchi (IXR)</option></datalist>
 </fieldset>
 
 <fieldset data-step="2" data-title="Applicant &amp; business details" hidden aria-label="Applicant and business details">
@@ -42,11 +50,10 @@
 <p class="sub join-lead">Choose the business model you are interested in.</p>
 <div class="join-types">
 <label class="join-type"><input type="radio" name="franchiseType" value="SUPER" required><span><b>Super Franchise</b>Manage a larger territory and coordinate multiple franchise operations.</span></label>
-<label class="join-type"><input type="radio" name="franchiseType" value="FRANCHISE"><span><b>Franchise</b>All permitted operations, working under a Super Franchise assigned by OCCPL.</span></label>
 <label class="join-type"><input type="radio" name="franchiseType" value="BOOKING"><span><b>Booking Franchise</b>Accept customer bookings and process courier / cargo shipments.</span></label>
 <label class="join-type"><input type="radio" name="franchiseType" value="DELIVERY"><span><b>Delivery Franchise</b>Handle last-mile delivery, pickup and reverse pickup operations.</span></label>
-<label class="join-type"><input type="radio" name="franchiseType" value="BOOKING_COUNTER"><span><b>Booking Counter</b>Book parcels at your office counter only. No pickup or delivery.</span></label>
 </div>
+<p class="hint" style="margin:0"><b>Investment and deposit:</b> every franchise needs its own investment in the office, staff and vehicles, and may need a security deposit. The amounts depend on the franchise type and area. We share them with you before any agreement is signed.</p>
 </fieldset>
 
 <fieldset data-step="4" data-title="Office, vehicles &amp; staff" hidden aria-label="Office, vehicles and staff">
@@ -56,17 +63,21 @@
 <div class="three" data-if="hasVehicles"><label>Number of 2-wheelers<input class="input" name="twoWheelers" type="number" inputmode="numeric" min="0" max="9999" step="1" value="0"></label>
 <label>Number of 3-wheelers<input class="input" name="threeWheelers" type="number" inputmode="numeric" min="0" max="9999" step="1" value="0"></label>
 <label>Number of 4-wheelers<input class="input" name="fourWheelers" type="number" inputmode="numeric" min="0" max="9999" step="1" value="0"></label></div>
-<div class="two"><label>Number of staff currently available *<input class="input" name="staffCount" type="number" inputmode="numeric" min="0" max="99999" step="1" placeholder="0 if none"></label></div>
+<div class="two"><label>Number of staff currently available *<input class="input" name="staffCount" type="number" inputmode="numeric" min="0" max="99999" step="1" placeholder="0 if none"></label>
+<label>Shipments you expect per day *<input class="input" name="shipmentsPerDay" type="number" inputmode="numeric" min="0" max="1000000" step="1" placeholder="0 if you do not know yet"></label></div>
+<label>Key shippers in your area<textarea class="input" name="keyShippers" rows="2" maxlength="500" placeholder="Optional: companies that send parcels regularly"></textarea></label>
+<label>Coloaders, transporters or delivery partners you already work with<textarea class="input" name="existingTieUps" rows="2" maxlength="500" placeholder="Optional: write their names"></textarea></label>
 </fieldset>
 
 <fieldset data-step="5" data-title="Serviceable PIN codes" hidden aria-label="Serviceable PIN codes">
-<p class="sub join-lead">Add every PIN code you can serve, and tick the services you can offer in each. For Premium / Document, give your two delivery cut-off times.</p>
+<p class="sub join-lead">Add every PIN code you can serve, and tick the services you can offer in each. Give your two daily cut-off times for each PIN code.</p>
 <div id="join-pins" class="join-pins"></div>
 <p><button type="button" class="btn btn--soft" id="join-add-pin">＋ Add another PIN code</button></p>
 </fieldset>
 
 <fieldset data-step="6" data-title="Why OCCPL?" hidden aria-label="Why OCCPL">
 <label>Why have you chosen OCCPL Logistics and the selected franchise type? *<textarea class="input" name="reason" rows="6" maxlength="2000" placeholder="Your interest, business objectives, and why this franchise model suits you"></textarea><small class="pin-place" id="join-reason-count">0 / 2000</small></label>
+<div class="two"><label>How did you hear about us? *<select class="input" name="leadSource" required><option value="">Select</option><option>Google search</option><option>Social media</option><option>Friend or relative</option><option>OCCPL staff or franchise</option><option>Newspaper or banner</option><option>Other</option></select></label></div>
 </fieldset>
 
 <fieldset data-step="7" data-title="Review &amp; submit" hidden aria-label="Review and submit">
