@@ -49,10 +49,19 @@ No documents and no SMS code are asked for: Aadhaar and other KYC come later, fo
 |---|---|
 | Submit | `POST /api/v1/public/partner-applications` (returns `{ referenceNo: "FR-000123", alreadyApplied }`) |
 
-nginx forwards only this path and `/otp` (kept for a later SMS check) (POST, 10 a minute per visitor). Applications are reviewed in the staff app under
-Administration → Partner Applications. The delivery partner and business client forms are not built yet.
+**Delivery partner** (`/join-delivery-partner/`) and **business client** (`/join-business-client/`) are one page each. They ask for no
+documents or identity numbers. A delivery partner must be 18 or older, and needs a driving licence for a motorcycle,
+three-wheeler or van.
 
-Other enquiry forms (rate, pickup, contact, delivery partners, clients, careers) open the visitor's email app addressed to
+| Action | Endpoint |
+|---|---|
+| Delivery partner | `POST /api/v1/public/partner-applications/rider` (returns `{ referenceNo: "RD-000123", alreadyApplied }`) |
+| Business client | `POST /api/v1/public/partner-applications/business-client` (returns `{ referenceNo: "BC-000123", alreadyApplied }`) |
+
+nginx forwards only these three paths and `/otp` (kept for a later SMS check) (POST, 10 a minute per visitor). Applications are
+reviewed in the staff app under Administration → Partner Applications.
+
+Other enquiry forms (rate, pickup, contact, careers) open the visitor's email app addressed to
 info@occpllogistics.com; the website stores nothing.
 
 ## Develop
