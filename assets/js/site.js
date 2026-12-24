@@ -245,13 +245,29 @@
     function when(v) { return fmtTime(v) || v || ''; }
     var facts = [['Status', p.status || 'Waiting for the first update'],
       ['Detailed status', detailStatus(p)], ['Last update', when(p.statusAt)], [p.withCourier ? 'Current location' : 'Last location', p.location], ['Expected by the courier', p.expectedOn && fmtDate(p.expectedOn)]];
-    var scans = (p.scans || []).map(function (e, i) {
-      return '<div><span class="dot ' + (i ? '' : 'now') + '">' + (i ? '✓' : '●') + '</span><span><b>' + esc(e.status || 'Scanned') + '</b>' + (e.location ? '<br><span>' + esc(e.location) + '</span>' : '') + '</span><time>' + esc(when(e.at)) + '</time></div>';
-    }).join('');
     return '<div id="courier"><h2 style="font-size:18px;margin:28px 0 0">Courier details</h2><div class="kv">' +
       facts.filter(function (f) { return f[1]; }).map(function (f) { return '<div><small>' + f[0] + '</small><span>' + esc(f[1]) + '</span></div>'; }).join('') + '</div>' +
-      (scans ? '<h3 style="font-size:16px;margin:22px 0 14px">Courier journey</h3><div class="tl">' + scans + '</div>' :
-        '<p class="hint">Our courier partner has not sent any scans yet. Please check again later.</p>') + '</div>';
+      (p.scans && p.scans.length ? '' : '<p class="hint">Our courier partner has not sent any scans yet. Please check again later.</p>') + '</div>';
+  }
+  // One history for a shipment that went to an outside courier: our own steps and the courier's scans, newest first.
+  function historyPanel(t) {
+    var p = t.partner, ours = (t.timeline || []).slice(), scans = (p.scans || []).slice(), handed = -1;
+    function readable(v) { return /^\d{4}-\d\d-\d\dT/.test(v || '') && !isNaN(new Date(v)); }
+    ours.forEach(function (e, i) { if (e.status === 'DISPATCHED' || e.status === 'OUT_FOR_DELIVERY') handed = i; });
+    // The courier's own "Delivered" has the real time and place, so ours is not listed a second time.
+    if (scans.some(function (e) { return /^(shipment )?delivered\.?$/i.test((e.status || '').trim()); })) ours = ours.filter(function (e) { return e.status !== 'DELIVERED'; });
+    var mine = ours.map(function (e, i) {
+      var step = STEPS.filter(function (x) { return x[0] === e.status; })[0];
+      return i === handed ? { at: e.changedAt, title: 'Handed to our courier partner' } : { at: e.changedAt, title: LABEL[e.status] || e.status, note: step ? step[2] : '' };
+    });
+    var theirs = scans.map(function (e) { return { at: e.at, title: e.status || 'Scanned', note: e.location }; }).reverse(); // oldest first, like ours
+    var all = mine.slice(0, handed + 1).concat(theirs, mine.slice(handed + 1));
+    // A courier's time that cannot be read cannot be placed by time: its scans then stay between the hand-over and what follows.
+    if (all.every(function (e) { return readable(e.at); })) all = all.map(function (e, i) { return [new Date(e.at).getTime(), i, e]; }).sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; }).map(function (x) { return x[2]; });
+    return all.reverse().map(function (e, i) {
+      var now = !i && t.status !== 'DELIVERED';
+      return '<div><span class="dot ' + (now ? 'now' : '') + '">' + (now ? '●' : '✓') + '</span><span><b>' + esc(e.title) + '</b>' + (e.note ? '<br><span>' + esc(e.note) + '</span>' : '') + '</span><time>' + esc(readable(e.at) ? fmtTime(e.at) : e.at || '') + '</time></div>';
+    }).join('');
   }
   // Where it is now: the courier's last place, "handed to" until the courier scans it, else our branch.
   function nowAt(t) {
@@ -286,7 +302,7 @@
         '<div class="route"><div><small>From</small><b>' + esc(t.fromCity || '—') + '</b></div><div class="prog" aria-hidden="true"><span style="width:' + pct + '%"></span></div><div style="text-align:right"><small>To</small><b>' + esc(t.toCity || '—') + '</b></div></div>' +
         '<div class="meta"><div><small>Booked on</small><b>' + fmtDate(t.bookingDate) + '</b></div><div><small>Expected delivery</small><b style="color:var(--success)">' + (status === 'DELIVERED' ? 'Delivered' : fmtDate(t.expectedDeliveryDate)) + '</b></div><div><small>Current status</small><b>' + esc(LABEL[status] || status) + '</b></div></div>' +
         partner + nowAt(t) + courierPanel(t.partner) +
-        '<h2 style="font-size:18px;margin:28px 0 16px">Shipment journey</h2><div class="tl">' + steps + '</div></div>' +
+        '<h2 style="font-size:18px;margin:28px 0 16px">' + (t.partner ? 'Shipment history' : 'Shipment journey') + '</h2><div class="tl" id="history">' + (t.partner ? historyPanel(t) : steps) + '</div></div>' +
       '<div style="display:grid;gap:24px"><div id="private" style="display:grid;gap:24px"></div><div class="panel help"><h2 style="font-size:18px">Need help?</h2><a href="#" id="complain">Raise a complaint about this shipment <span>→</span></a><div id="detail"></div><a href="tel:+919370321219">Call customer care <span style="color:var(--primary-strong)">93703 21219</span></a><a href="mailto:info@occpllogistics.com">Email us <span>info@occpllogistics.com</span></a></div></div></div>';
     loadDetails(t);
     $('#complain').addEventListener('click', function (e) { e.preventDefault(); if (!$('#detail form')) complaintForm(); });
