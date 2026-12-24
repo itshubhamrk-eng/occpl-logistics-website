@@ -235,11 +235,16 @@
     return t.carrier ? { label: 'Tracking No', value: t.trackingNumber || t.shipmentNumber } : { label: 'Shipment No', value: t.shipmentNumber || t.trackingNumber };
   }
   // An OCCPL shipment handed to an outside courier: that courier's status, place and scans, as it last reported them. The courier and its number are not shown.
+  // The courier's own words for its newest scan ("Arrived at hub"), when they say more than its status ("In Transit").
+  function detailStatus(p) {
+    var text = p && p.scans && p.scans[0] && p.scans[0].status;
+    return text && text.trim().toLowerCase() !== (p.status || '').trim().toLowerCase() ? text.trim() : '';
+  }
   function courierPanel(p) {
     if (!p) return '';
     function when(v) { return fmtTime(v) || v || ''; }
     var facts = [['Status', p.status || 'Waiting for the first update'],
-      ['Last update', when(p.statusAt)], [p.withCourier ? 'Current location' : 'Last location', p.location], ['Expected by the courier', p.expectedOn && fmtDate(p.expectedOn)]];
+      ['Detailed status', detailStatus(p)], ['Last update', when(p.statusAt)], [p.withCourier ? 'Current location' : 'Last location', p.location], ['Expected by the courier', p.expectedOn && fmtDate(p.expectedOn)]];
     var scans = (p.scans || []).map(function (e, i) {
       return '<div><span class="dot ' + (i ? '' : 'now') + '">' + (i ? '✓' : '●') + '</span><span><b>' + esc(e.status || 'Scanned') + '</b>' + (e.location ? '<br><span>' + esc(e.location) + '</span>' : '') + '</span><time>' + esc(when(e.at)) + '</time></div>';
     }).join('');
@@ -255,6 +260,8 @@
     var text = p && p.withCourier
       ? (p.location ? 'Now at <b>' + esc(p.location) + '</b>' : 'Handed to <b>our courier partner</b>' + (place ? ' from ' + esc(place) : ''))
       : place ? 'Now at <b>' + esc(place) + '</b>' : '';
+    var detail = p && p.withCourier ? detailStatus(p) : '';
+    if (detail) text += '<br>Latest status: <b>' + esc(detail) + '</b>' + (fmtTime(p.scans[0].at) ? ', ' + esc(fmtTime(p.scans[0].at)) : '');
     return text ? '<p class="note" style="margin-top:16px">' + text + '</p>' : '';
   }
   function render(t) {
