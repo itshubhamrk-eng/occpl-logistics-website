@@ -458,11 +458,101 @@
     conv.addEventListener('input', cv); cv();
   }
 
-  // ---- join with us: franchise partner application (courier platform's public partner-applications API)
+  // ---- join with us: shared by the three forms (courier platform's public partner-applications API)
+  var PIN = /^[1-9][0-9]{5}$/;
+  var mobileOf = function (v) { var d = String(v || '').replace(/\D/g, ''); if (d.length === 12 && d.indexOf('91') === 0) d = d.slice(2); else if (d.length === 11 && d[0] === '0') d = d.slice(1); return /^[6-9][0-9]{9}$/.test(d) ? d : null; };
+  var geoText = function (p) { return [p.area, p.taluka || p.city, p.district, p.state, p.zone ? p.zone + ' zone' : ''].filter(function (x, i, a) { return x && a.indexOf(x) === i; }).join(' · '); };
+
+  // ---- join with us: delivery partner and business client, one page each
+  var af = $('form[data-apply]');
+  if (af) {
+    var a = af.elements, kind = af.getAttribute('data-apply'), rider = kind === 'rider', abtn = af.querySelector('[type=submit]'), alabel = abtn.textContent, abusy = false, aseq = 0;
+    var aerr = function (m) { af.querySelector('[data-err]').innerHTML = m ? '<div class="err" role="alert">' + esc(m) + '</div>' : ''; };
+    var pick = function (name) { var r = af.querySelector('[name=' + name + ']:checked'); return r ? r.value : ''; };
+    var val = function (name) { return a[name].value.trim(); };
+    var orNull = function (name) { return val(name) || null; };
+    var workPins = function () { return val('pincodes').split(/[\s,;]+/).filter(function (p, i, l) { return p && l.indexOf(p) === i; }); };
+    af.addEventListener('input', function () { aerr(''); });
+    a.pincode.addEventListener('input', function () {
+      var out = af.querySelector('[data-geo-text]'), v = a.pincode.value = a.pincode.value.replace(/\D/g, '').slice(0, 6), my = ++aseq;
+      out.textContent = ''; out.classList.remove('miss');
+      if (!PIN.test(v)) return;
+      api('/public/rates/pincodes/' + v).then(function (r) {
+        var d = r.ok && r.body && (r.body.data || r.body);
+        if (my !== aseq || !d || typeof d.matched !== 'boolean') return;
+        out.classList.toggle('miss', !d.matched);
+        out.textContent = d.matched ? geoText(d) : 'PIN code not found. Check it, or continue if it is correct.';
+      }, function () {});
+    });
+    // The first thing missing: [field, message], or null
+    var missing = function () {
+      if (!rider && !val('company')) return ['company', 'Enter your company’s name.'];
+      if (!rider && val('gstNumber') && !/^[0-9]{2}[A-Z0-9]{13}$/i.test(val('gstNumber'))) return ['gstNumber', 'A GST number has 15 characters, e.g. 27ABCDE1234F1Z5.'];
+      if (val('name').length < 2) return ['name', rider ? 'Enter your full name.' : 'Enter the contact person’s name.'];
+      if (!mobileOf(val('mobile'))) return ['mobile', 'Enter a valid 10-digit mobile number.'];
+      if (val('whatsapp') && !mobileOf(val('whatsapp'))) return ['whatsapp', 'Enter a valid 10-digit WhatsApp number, or leave it empty.'];
+      if (!rider && !val('email')) return ['email', 'Enter your email ID.'];
+      if (val('email') && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val('email'))) return ['email', 'Enter a valid email ID.'];
+      if (!PIN.test(val('pincode'))) return ['pincode', rider ? 'Enter your 6-digit home PIN code.' : 'Enter the 6-digit pickup PIN code.'];
+      if (val('address').length < 10) return ['address', rider ? 'Enter your full home address.' : 'Enter the full pickup address.'];
+      if (rider) {
+        if (!val('vehicle')) return ['vehicle', 'Select your vehicle.'];
+        if (!val('experience')) return ['experience', 'Select your delivery experience.'];
+        if (!pick('drivingLicence')) return ['drivingLicence', 'Tell us if you have a driving licence.'];
+        if (pick('drivingLicence') === 'false' && ['MOTORCYCLE', 'THREE_WHEELER', 'VAN'].indexOf(val('vehicle')) >= 0) return ['drivingLicence', 'You need a driving licence to deliver with this vehicle.'];
+        if (!pick('smartphone')) return ['smartphone', 'Tell us if you have an Android phone.'];
+        if (!pick('workType')) return ['workType', 'Choose full time or part time.'];
+        var list = workPins(), wrong = list.filter(function (p) { return !PIN.test(p); })[0];
+        if (!list.length) return ['pincodes', 'Add at least one PIN code where you want to work.'];
+        if (wrong) return ['pincodes', wrong + ' is not a 6-digit PIN code.'];
+        if (list.length > 20) return ['pincodes', 'Add at most 20 PIN codes.'];
+        if (!val('canStart')) return ['canStart', 'Tell us when you can start.'];
+      } else {
+        if (!val('goodsType')) return ['goodsType', 'Tell us what you ship.'];
+        var n = val('shipmentsPerDay');
+        if (n === '' || !/^\d+$/.test(n) || +n > 1000000) return ['shipmentsPerDay', 'Enter the shipments you send per day (0 if you do not know yet).'];
+        if (!val('usualWeight')) return ['usualWeight', 'Select the usual weight of one shipment.'];
+        if (!val('shipsTo')) return ['shipsTo', 'Tell us where you ship.'];
+        if (!pick('services')) return ['services', 'Tick at least one service you need.'];
+      }
+      if (!val('leadSource')) return ['leadSource', 'Tell us how you heard about us.'];
+      if (rider && !a.adult.checked) return ['adult', 'You must be 18 or older to deliver with us.'];
+      if (!a.consent.checked) return ['consent', 'Please tick the box to confirm your details.'];
+      return null;
+    };
+    af.addEventListener('submit', function (e) {
+      e.preventDefault();
+      if (abusy) return;
+      var m = missing();
+      if (m) { aerr(m[1]); return af.querySelector('[name=' + m[0] + ']').focus(); }
+      var body = { name: val('name'), mobile: mobileOf(val('mobile')), whatsapp: mobileOf(val('whatsapp')), email: orNull('email'), pincode: val('pincode'), address: val('address'),
+        leadSource: val('leadSource'), message: orNull('message'), consent: true, website: a.hp_x7.value };
+      if (rider) {
+        body.adult = true; body.vehicle = val('vehicle'); body.experience = val('experience'); body.drivingLicence = pick('drivingLicence') === 'true';
+        body.smartphone = pick('smartphone') === 'true'; body.workType = pick('workType'); body.pincodes = workPins(); body.canStart = val('canStart');
+      } else {
+        body.company = val('company'); body.gstNumber = val('gstNumber').toUpperCase() || null; body.designation = orNull('designation'); body.goodsType = val('goodsType');
+        body.shipmentsPerDay = +val('shipmentsPerDay'); body.usualWeight = val('usualWeight'); body.shipsTo = val('shipsTo'); body.currentCourier = orNull('currentCourier');
+        body.services = $$('[name=services]:checked', af).map(function (c) { return c.value; });
+      }
+      abusy = true; abtn.disabled = true; abtn.textContent = 'Sending…'; aerr('');
+      var sorry = 'Sending did not work just now. Please try again, or call +91 93711 21219.';
+      api('/public/partner-applications/' + kind, { method: 'POST', body: JSON.stringify(body) }).then(function (r) {
+        var d = r.body && (r.body.data || r.body);
+        if (!r.ok || !d || !d.referenceNo) return aerr(r.status === 429 ? 'Too many attempts. Please wait a few minutes and try again.' : userMsg(r) || sorry);
+        af.outerHTML = '<div class="join-done" role="status"><span class="pill p-green">' + (d.alreadyApplied ? 'Already received' : rider ? 'Application received' : 'Enquiry received') + '</span>' +
+          '<h2 style="font-size:28px">' + (d.alreadyApplied ? 'We already have your details' : rider ? 'Thank you for applying' : 'Thank you') + '</h2><p style="margin:0;color:var(--muted)">Your reference number</p><div class="ref">' + esc(d.referenceNo) + '</div>' +
+          '<p style="max-width:560px;margin:0;color:var(--muted)">' + (d.alreadyApplied ? 'This mobile number has an open ' + (rider ? 'application' : 'enquiry') + ' and our team is working on it.' : 'Please note it down. Our team will call you.') + '</p>' +
+          '<p class="dev-btns" style="justify-content:center"><a class="btn btn--line" href="tel:+919371121219">Call +91 93711 21219</a></p></div>';
+        $('#apply').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }).catch(function () { aerr(sorry); }).then(function () { abusy = false; abtn.disabled = false; abtn.textContent = alabel; });
+    });
+  }
+
+  // ---- join with us: franchise partner application, seven steps
   var jf = $('#join-form');
   if (jf) {
     var f = jf.elements, jstep = 1, JSTEPS = $$('fieldset[data-step]', jf).length, jplaces = {}, jseq = {}, jbusy = false;
-    var PIN = /^[1-9][0-9]{5}$/;
     var SERVICES = [['DOCUMENT', 'Premium / Document delivery & pickup'], ['PARCEL', 'Non-document / Parcel delivery & pickup'], ['REVERSE_PICKUP', 'Reverse pickup']];
     var SHORT = { DOCUMENT: 'Premium / Document', PARCEL: 'Parcel', REVERSE_PICKUP: 'Reverse pickup' };
     var TYPES = { SUPER: 'Super Franchise', BOOKING: 'Booking Franchise', DELIVERY: 'Delivery Franchise' };
@@ -470,14 +560,12 @@
     // The server accepts only Google Maps links, because staff open them
     var MAPS = /^https:\/\/(maps\.app\.goo\.gl\/|goo\.gl\/maps\/|maps\.google\.(com|co\.in)\/|(www\.)?google\.(com|co\.in)\/maps[\/?])[^\s"'<>]*$/;
     var jerr = function (m) { $('#join-err').innerHTML = m ? '<div class="err" role="alert">' + esc(m) + '</div>' : ''; };
-    var mobileOf = function (v) { var d = String(v || '').replace(/\D/g, ''); if (d.length === 12 && d.indexOf('91') === 0) d = d.slice(2); else if (d.length === 11 && d[0] === '0') d = d.slice(1); return /^[6-9][0-9]{9}$/.test(d) ? d : null; };
     var radio = function (name) { var r = jf.querySelector('[name=' + name + ']:checked'); return r ? r.value : ''; };
     var int = function (el) { return el.value === '' ? null : Math.round(+el.value); };
     var time12 = function (t) { var m = /^(\d{1,2}):(\d{2})/.exec(t || ''); if (!m) return ''; var h = +m[1]; return (h % 12 || 12) + ':' + m[2] + (h < 12 ? ' AM' : ' PM'); };
     $('#join-bar').innerHTML = new Array(JSTEPS + 1).join('<li></li>');
 
     // Zone, state, district, taluka and area of a PIN code, from the courier platform's pincode master
-    var geoText = function (p) { return [p.area, p.taluka || p.city, p.district, p.state, p.zone ? p.zone + ' zone' : ''].filter(function (x, i, a) { return x && a.indexOf(x) === i; }).join(' · '); };
     var lookup = function (v, key, show) {
       var my = jseq[key] = (jseq[key] || 0) + 1, done = function (p) { if (jseq[key] === my) show(p); };
       if (!PIN.test(v)) return show(undefined);

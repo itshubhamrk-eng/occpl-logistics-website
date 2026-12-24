@@ -206,3 +206,5 @@ footer{padding-bottom:92px}
 @media (max-width:900px){.join-geo{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (max-width:700px){.join-geo{grid-template-columns:repeat(2,minmax(0,1fr))}.form .three{grid-template-columns:1fr 1fr 1fr}.join-pin-top label{flex:1}.join-contact{font-size:14px}}
 @media (max-width:420px){.form .three{grid-template-columns:1fr}}
+/* join with us: delivery partner and business client, one page each */
+.join-one h2{font-size:22px;margin:10px 0 0}.join-svcs legend{font-weight:500;margin-bottom:8px;padding:0}.join-one .pin-place{min-height:1.2em}
