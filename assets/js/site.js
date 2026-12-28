@@ -249,15 +249,23 @@
       facts.filter(function (f) { return f[1]; }).map(function (f) { return '<div><small>' + f[0] + '</small><span>' + esc(f[1]) + '</span></div>'; }).join('') + '</div>' +
       (p.scans && p.scans.length ? '' : '<p class="hint">Our courier partner has not sent any scans yet. Please check again later.</p>') + '</div>';
   }
-  // One history for a shipment that went to an outside courier: our own steps and the courier's scans, newest first.
+  // A failed delivery, a new try or a return: the fixed list of steps has room for one try only, so every step is listed instead.
+  function hasExtraSteps(t) { return (t.timeline || []).some(function (e) { return e.step; }); }
+  // The status in words: "Undelivered (attempt 2)" or "Returning to sender (RTO)" while that is what is happening.
+  function statusText(t) { return t.currentTitle || LABEL[t.status] || t.status; }
+  // A parcel going back to the sender has no delivery to expect.
+  function expectedText(t) { return t.status === 'DELIVERED' ? 'Delivered' : t.status === 'RETURNED' || t.currentStep === 'RTO_MOVING' ? '—' : fmtDate(t.expectedDeliveryDate); }
+  function badgeOf(t) { return t.currentStep === 'UNDELIVERED' ? 'p-red' : t.currentStep ? 'p-amber' : BADGE[t.status] || 'p-info'; }
+  // Every step, newest first: our own and, for a shipment that went to an outside courier, the courier's scans.
   function historyPanel(t) {
-    var p = t.partner, ours = (t.timeline || []).slice(), scans = (p.scans || []).slice(), handed = -1;
+    var p = t.partner || {}, ours = (t.timeline || []).slice(), scans = (p.scans || []).slice(), handed = -1;
     function readable(v) { return /^\d{4}-\d\d-\d\dT/.test(v || '') && !isNaN(new Date(v)); }
-    ours.forEach(function (e, i) { if (e.status === 'DISPATCHED' || e.status === 'OUT_FOR_DELIVERY') handed = i; });
+    if (t.partner) ours.forEach(function (e, i) { if (!/^RTO_/.test(e.step || '') && (e.status === 'DISPATCHED' || e.status === 'OUT_FOR_DELIVERY')) handed = i; });
     // The courier's own "Delivered" has the real time and place, so ours is not listed a second time.
     if (scans.some(function (e) { return /^(shipment )?delivered\.?$/i.test((e.status || '').trim()); })) ours = ours.filter(function (e) { return e.status !== 'DELIVERED'; });
     var mine = ours.map(function (e, i) {
       var step = STEPS.filter(function (x) { return x[0] === e.status; })[0];
+      if (e.title) return { at: e.changedAt, title: e.title, note: e.reason, bad: e.step === 'UNDELIVERED' };
       return i === handed ? { at: e.changedAt, title: 'Handed to our courier partner' } : { at: e.changedAt, title: LABEL[e.status] || e.status, note: step ? step[2] : '' };
     });
     var theirs = scans.map(function (e) { return { at: e.at, title: e.status || 'Scanned', note: e.location }; }).reverse(); // oldest first, like ours
@@ -265,8 +273,8 @@
     // A courier's time that cannot be read cannot be placed by time: its scans then stay between the hand-over and what follows.
     if (all.every(function (e) { return readable(e.at); })) all = all.map(function (e, i) { return [new Date(e.at).getTime(), i, e]; }).sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; }).map(function (x) { return x[2]; });
     return all.reverse().map(function (e, i) {
-      var now = !i && t.status !== 'DELIVERED';
-      return '<div><span class="dot ' + (now ? 'now' : '') + '">' + (now ? '●' : '✓') + '</span><span><b>' + esc(e.title) + '</b>' + (e.note ? '<br><span>' + esc(e.note) + '</span>' : '') + '</span><time>' + esc(readable(e.at) ? fmtTime(e.at) : e.at || '') + '</time></div>';
+      var now = !i && t.status !== 'DELIVERED' && t.status !== 'RETURNED';
+      return '<div><span class="dot ' + (e.bad ? 'bad' : now ? 'now' : '') + '">' + (e.bad ? '!' : now ? '●' : '✓') + '</span><span><b>' + esc(e.title) + '</b>' + (e.note ? '<br><span>' + esc(e.note) + '</span>' : '') + '</span><time>' + esc(readable(e.at) ? fmtTime(e.at) : e.at || '') + '</time></div>';
     }).join('');
   }
   // Where it is now: the courier's last place, "handed to" until the courier scans it, else our branch.
@@ -286,6 +294,7 @@
     var status = t.status, idx = -1;
     STEPS.forEach(function (s, i) { if (s[0] === status) idx = i; });
     var when = {}; (t.timeline || []).forEach(function (e) { when[e.status] = e.changedAt; });
+    var listAll = !!t.partner || hasExtraSteps(t);
     var bad = status === 'CANCELLED' || status === 'RETURNED';
     var pct = status === 'DELIVERED' ? 100 : idx < 0 ? 8 : Math.round((idx + 0.5) / STEPS.length * 100);
     var steps = STEPS.map(function (s, i) {
@@ -298,11 +307,12 @@
     app.innerHTML = back +
       '<div class="tgrid"><div class="panel">' +
         '<div class="st-top"><div class="awb"><small>' + shown.label + '</small><div>' + esc(shown.value) + '</div>' + (t.carrier && t.shipmentNumber && t.shipmentNumber !== shown.value ? '<small>Reference ' + esc(t.shipmentNumber) + '</small>' : '') + '</div>' +
-        '<span class="pill ' + (BADGE[status] || 'p-info') + '">● ' + esc(LABEL[status] || status) + '</span></div>' +
+        '<span class="pill ' + badgeOf(t) + '">● ' + esc(statusText(t)) + '</span></div>' +
         '<div class="route"><div><small>From</small><b>' + esc(t.fromCity || '—') + '</b></div><div class="prog" aria-hidden="true"><span style="width:' + pct + '%"></span></div><div style="text-align:right"><small>To</small><b>' + esc(t.toCity || '—') + '</b></div></div>' +
-        '<div class="meta"><div><small>Booked on</small><b>' + fmtDate(t.bookingDate) + '</b></div><div><small>Expected delivery</small><b style="color:var(--success)">' + (status === 'DELIVERED' ? 'Delivered' : fmtDate(t.expectedDeliveryDate)) + '</b></div><div><small>Current status</small><b>' + esc(LABEL[status] || status) + '</b></div></div>' +
+        '<div class="meta"><div><small>Booked on</small><b>' + fmtDate(t.bookingDate) + '</b></div><div><small>Expected delivery</small><b style="color:var(--success)">' + expectedText(t) + '</b></div><div><small>Current status</small><b>' + esc(statusText(t)) + '</b></div></div>' +
+        (t.currentReason ? '<p class="note" style="margin-top:16px">Not delivered: <b>' + esc(t.currentReason) + '</b></p>' : '') +
         partner + nowAt(t) + courierPanel(t.partner) +
-        '<h2 style="font-size:18px;margin:28px 0 16px">' + (t.partner ? 'Shipment history' : 'Shipment journey') + '</h2><div class="tl" id="history">' + (t.partner ? historyPanel(t) : steps) + '</div></div>' +
+        '<h2 style="font-size:18px;margin:28px 0 16px">' + (listAll ? 'Shipment history' : 'Shipment journey') + '</h2><div class="tl" id="history">' + (listAll ? historyPanel(t) : steps) + '</div></div>' +
       '<div style="display:grid;gap:24px"><div id="private" style="display:grid;gap:24px"></div><div class="panel help"><h2 style="font-size:18px">Need help?</h2><a href="#" id="complain">Raise a complaint about this shipment <span>→</span></a><div id="detail"></div><a href="tel:+919370321219">Call customer care <span style="color:var(--primary-strong)">93703 21219</span></a><a href="mailto:info@occpllogistics.com">Email us <span>info@occpllogistics.com</span></a></div></div></div>';
     loadDetails(t);
     $('#complain').addEventListener('click', function (e) { e.preventDefault(); if (!$('#detail form')) complaintForm(); });
@@ -340,8 +350,8 @@
     return api('/track/' + encodeURIComponent(n)).then(function (r) {
       if (r.ok) {
         var t = r.body.data || r.body;
-        return { found: true, number: shownNumber(t), status: LABEL[t.status] || t.status, badge: BADGE[t.status] || 'p-info', from: t.fromCity, to: t.toCity,
-          booked: fmtDate(t.bookingDate), expected: t.status === 'DELIVERED' ? 'Delivered' : fmtDate(t.expectedDeliveryDate) };
+        return { found: true, number: shownNumber(t), status: statusText(t), badge: badgeOf(t), from: t.fromCity, to: t.toCity,
+          booked: fmtDate(t.bookingDate), expected: expectedText(t) };
       }
       if (r.status !== 404) return { error: userMsg(r) || (r.status === 429 ? 'Too many searches. Please wait a minute and try again.' : DEV_MSG) };
       if (!/^[A-Z0-9_-]{4,30}$/.test(n)) return { none: true };

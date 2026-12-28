@@ -20,7 +20,8 @@ The Track page calls the courier platform's **public** endpoints (no login, no k
 A shipment handed to an outside courier through Shipway has a `partner` in the first answer: its
 status, last place and scans (newest first). The page shows them as **Courier details** (never the
 courier's name or tracking number) and uses the courier's place as "Now at". Our steps and the courier's scans
-are listed together as **Shipment history**, newest first.
+are listed together as **Shipment history**, newest first. A failed delivery, a new try and a return to the sender (RTO) are listed the same way, each
+as its own step, and the status then reads "Undelivered (attempt 2)" or "Returning to sender (RTO)".
 
 The browser calls `/api/v1/track/...` on the website's own domain; nginx forwards only that path to the backend
 (`nginx.conf.template`), so the backend needs no CORS change. To call the backend directly instead, set `apiBase` in
