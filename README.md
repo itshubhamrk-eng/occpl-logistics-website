@@ -1,6 +1,6 @@
 # OCCPL Logistics website
 
-The public website of **OCCPL Logistics Pvt. Ltd.** (www.occpllogistics.com and occpllogistics.com; pro.occpllogistics.com redirects there), redesigned in the same look as the
+The public website of **OCCPL Logistics Pvt Ltd** (www.occpllogistics.com and occpllogistics.com; pro.occpllogistics.com redirects there), redesigned in the same look as the
 OCCPL staff app (crimson gradient, indigo accent, Outfit font), with **live tracking** from the OCCPL courier platform.
 
 ## Pages
