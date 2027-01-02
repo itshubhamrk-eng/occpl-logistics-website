@@ -126,11 +126,11 @@
   }
   function slow(e) { return !!e && e.name === 'AbortError'; }
   // Anything that is not working right now is shown as under development, with a way to reach us.
-  var DEV_MSG = 'This feature is under development. Please call 93703 21219 or WhatsApp 97639 21219.';
+  var DEV_MSG = 'This feature is under development. Please call or WhatsApp 93703 21219.';
   function devNote(what) {
     return '<div class="dev" role="status"><span class="pill p-amber">Under development</span><p>' + esc(what ? what + ' is under development.' : 'This feature is under development.') +
       ' Please call or WhatsApp us.</p><p class="dev-btns"><a class="btn btn--red" href="tel:+919370321219">Call 93703 21219</a>' +
-      '<a class="btn btn--soft" href="https://wa.me/919763921219?text=Hello%20OCCPL%20Logistics%2C%20I%20need%20help%20with%20a%20shipment." rel="noopener">WhatsApp 97639 21219</a></p></div>';
+      '<a class="btn btn--soft" href="https://wa.me/919370321219?text=Hello%20OCCPL%20Logistics%2C%20I%20need%20help%20with%20a%20shipment." rel="noopener">WhatsApp 93703 21219</a></p></div>';
   }
   // A message from the service about what was typed (4xx) is kept; anything else means the service is not working.
   function userMsg(r) { return r && r.status >= 400 && r.status < 500 && r.status !== 404 && r.status !== 429 && r.body && r.body.message; }
